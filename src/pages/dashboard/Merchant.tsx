@@ -13,6 +13,9 @@ import { WalletCard } from "@/components/WalletCard";
 import { RevenueChart } from "@/components/merchant/RevenueChart";
 import { DashboardCustomizer } from "@/components/merchant/DashboardCustomizer";
 import { RevenueForecast } from "@/components/merchant/RevenueForecast";
+import { ABTesting } from "@/components/merchant/ABTesting";
+import { useMerchant } from "@/hooks/useMerchant";
+import { formatEther } from "viem";
 import { 
   ArrowLeft, Store, QrCode, Link as LinkIcon, ChevronLeft, ChevronRight, Eye, 
   Ticket, Users, TrendingUp, Zap, Shield, Globe, Smartphone, CreditCard, 
@@ -25,6 +28,17 @@ import { useAccount } from "wagmi";
 const MerchantPage = () => {
   const { address, isConnected } = useAccount();
   const walletAddress = address || "";
+  const { 
+    useIsSubscriptionActive, 
+    useSubscriptionInfo, 
+    useMerchantStats,
+    subscribe: blockchainSubscribe 
+  } = useMerchant();
+  
+  const { data: isActiveOnChain, isLoading: isCheckingSubscription } = useIsSubscriptionActive();
+  const { data: subscriptionInfoData, refetch: refetchSubscriptionInfo } = useSubscriptionInfo();
+  const { data: merchantStatsData, refetch: refetchMerchantStats } = useMerchantStats();
+
   const [isSubscribed, setIsSubscribed] = useState(false);
   const [showSubscriptionModal, setShowSubscriptionModal] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
@@ -32,28 +46,74 @@ const MerchantPage = () => {
   const [subscriptionExpiry, setSubscriptionExpiry] = useState<Date | null>(null);
   const [timeRemaining, setTimeRemaining] = useState("");
   const [apiKey, setApiKey] = useState("");
+  const [totalRevenue, setTotalRevenue] = useState("0");
+  const [totalTransactions, setTotalTransactions] = useState(0);
+  const [activeLinks, setActiveLinks] = useState(0);
   const navigate = useNavigate();
   const transactionsPerPage = 10;
 
-  // Check wallet subscription on mount and when wallet changes
+  // Check blockchain subscription first, fallback to localStorage
   useEffect(() => {
     if (isConnected && walletAddress) {
-      const subscriptions = JSON.parse(localStorage.getItem("merchantSubscriptions") || "{}");
-      const subscription = subscriptions[walletAddress];
-      
-      if (subscription && subscription.subscribed) {
-        setIsSubscribed(true);
-        setSubscriptionPlan(subscription.plan);
-        setSubscriptionExpiry(new Date(subscription.expiry));
+      // Check if we have on-chain subscription data
+      if (isActiveOnChain !== undefined) {
+        if (isActiveOnChain) {
+          setIsSubscribed(true);
+          // Parse subscription info from blockchain
+          if (subscriptionInfoData) {
+            const data = subscriptionInfoData as readonly [number, bigint, boolean, bigint, bigint, bigint, bigint, bigint, bigint];
+            const tier = data[0];
+            const endTime = data[1];
+            const revenue = data[7];
+            const totalTx = data[8];
+            setSubscriptionPlan(tier === 0 ? "Starter" : "Professional");
+            setSubscriptionExpiry(new Date(Number(endTime) * 1000));
+            setTotalRevenue(formatEther(revenue || BigInt(0)));
+            setTotalTransactions(Number(totalTx || 0));
+          }
+        } else {
+          // Fall back to localStorage check
+          const subscriptions = JSON.parse(localStorage.getItem("merchantSubscriptions") || "{}");
+          const subscription = subscriptions[walletAddress];
+          
+          if (subscription && subscription.subscribed) {
+            setIsSubscribed(true);
+            setSubscriptionPlan(subscription.plan);
+            setSubscriptionExpiry(new Date(subscription.expiry));
+          } else {
+            setIsSubscribed(false);
+            setShowSubscriptionModal(true);
+          }
+        }
       } else {
-        setIsSubscribed(false);
-        setShowSubscriptionModal(true);
+        // No blockchain data, check localStorage
+        const subscriptions = JSON.parse(localStorage.getItem("merchantSubscriptions") || "{}");
+        const subscription = subscriptions[walletAddress];
+        
+        if (subscription && subscription.subscribed) {
+          setIsSubscribed(true);
+          setSubscriptionPlan(subscription.plan);
+          setSubscriptionExpiry(new Date(subscription.expiry));
+        } else {
+          setIsSubscribed(false);
+          setShowSubscriptionModal(true);
+        }
       }
     } else {
       setIsSubscribed(false);
       setShowSubscriptionModal(true);
     }
-  }, [isConnected, walletAddress]);
+  }, [isConnected, walletAddress, isActiveOnChain, subscriptionInfoData]);
+
+  // Update merchant stats from blockchain
+  useEffect(() => {
+    if (merchantStatsData) {
+      const data = merchantStatsData as readonly [bigint, bigint, bigint];
+      setTotalRevenue(formatEther(data[0] || BigInt(0)));
+      setTotalTransactions(Number(data[1] || 0));
+      setActiveLinks(Number(data[2] || 0));
+    }
+  }, [merchantStatsData]);
 
   // Generate API key on subscription (with real-time generation)
   useEffect(() => {
@@ -258,6 +318,13 @@ const MerchantPage = () => {
             <RevenueForecast />
           </div>
 
+          {/* A/B Testing */}
+          {subscriptionPlan === "Professional" && (
+            <div className="mb-6">
+              <ABTesting />
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-6 mb-6">
             <Card className="p-4 lg:p-6 bg-card/50 backdrop-blur-sm">
               <div className="flex items-start justify-between mb-3">
@@ -267,7 +334,7 @@ const MerchantPage = () => {
                 </Button>
               </div>
               <div className="flex items-center gap-2 mb-1">
-                <h3 className="font-bold text-xl lg:text-2xl">12,450</h3>
+                <h3 className="font-bold text-xl lg:text-2xl">{parseFloat(totalRevenue).toLocaleString()}</h3>
                 <img src={pmLogo} alt="PM" className="h-4 w-4" />
                 <span className="font-bold text-sm">PM</span>
               </div>
@@ -281,7 +348,7 @@ const MerchantPage = () => {
                   <Eye className="h-4 w-4" />
                 </Button>
               </div>
-              <h3 className="font-bold text-xl lg:text-2xl mb-1">156</h3>
+              <h3 className="font-bold text-xl lg:text-2xl mb-1">{totalTransactions.toLocaleString()}</h3>
               <p className="text-xs lg:text-sm text-muted-foreground">Transactions</p>
             </Card>
 
@@ -292,7 +359,7 @@ const MerchantPage = () => {
                   <Eye className="h-4 w-4" />
                 </Button>
               </div>
-              <h3 className="font-bold text-xl lg:text-2xl mb-1">8</h3>
+              <h3 className="font-bold text-xl lg:text-2xl mb-1">{activeLinks}</h3>
               <p className="text-xs lg:text-sm text-muted-foreground">Active Links</p>
             </Card>
           </div>
