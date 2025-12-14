@@ -169,4 +169,6 @@ export const PMTokenLockerABI = [
 // Legacy exports for backward compatibility
 export const PMPaymentABI = PMTokenSenderABI;
 export const PMReferralABI = PMAirdropABI;
-export const PMMerchantABI = PMPresaleABI;
+
+// Re-export proper PMMerchantABI from dedicated file
+export { PMMerchantABI } from './merchantABI';

@@ -24,9 +24,10 @@ export const MerchantSubscriptionModal = ({
   const plans = [
     {
       name: "Starter",
-      price: "5,000 PM",
+      price: "10,000 PM",
       period: "/year",
       icon: Zap,
+      tier: 0,
       features: [
         "Up to 100 transactions/month",
         "Basic payment integration",
@@ -37,10 +38,11 @@ export const MerchantSubscriptionModal = ({
     },
     {
       name: "Professional",
-      price: "10,000 PM",
+      price: "25,000 PM",
       period: "/year",
       icon: Crown,
       popular: true,
+      tier: 1,
       features: [
         "Unlimited transactions",
         "Advanced API access",
@@ -48,7 +50,8 @@ export const MerchantSubscriptionModal = ({
         "Custom payment links",
         "Advanced analytics",
         "Multi-currency support",
-        "Webhook notifications"
+        "Webhook notifications",
+        "A/B Testing for payment pages"
       ]
     }
   ];
