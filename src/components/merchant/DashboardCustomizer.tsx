@@ -25,18 +25,27 @@ import {
 interface WidgetConfig {
   id: string;
   name: string;
-  icon: React.ElementType;
   enabled: boolean;
   order: number;
 }
 
+// Icon mapping - icons cannot be stored in localStorage
+const widgetIcons: Record<string, React.ElementType> = {
+  revenue: CreditCard,
+  transactions: Activity,
+  links: LinkIcon,
+  chart: BarChart3,
+  integration: Zap,
+  voucher: Ticket,
+};
+
 const defaultWidgets: WidgetConfig[] = [
-  { id: "revenue", name: "Total Revenue", icon: CreditCard, enabled: true, order: 0 },
-  { id: "transactions", name: "Transactions", icon: Activity, enabled: true, order: 1 },
-  { id: "links", name: "Active Links", icon: LinkIcon, enabled: true, order: 2 },
-  { id: "chart", name: "Revenue Chart", icon: BarChart3, enabled: true, order: 3 },
-  { id: "integration", name: "Payment Integration", icon: Zap, enabled: true, order: 4 },
-  { id: "voucher", name: "Voucher Management", icon: Ticket, enabled: true, order: 5 },
+  { id: "revenue", name: "Total Revenue", enabled: true, order: 0 },
+  { id: "transactions", name: "Transactions", enabled: true, order: 1 },
+  { id: "links", name: "Active Links", enabled: true, order: 2 },
+  { id: "chart", name: "Revenue Chart", enabled: true, order: 3 },
+  { id: "integration", name: "Payment Integration", enabled: true, order: 4 },
+  { id: "voucher", name: "Voucher Management", enabled: true, order: 5 },
 ];
 
 interface DashboardCustomizerProps {
@@ -46,7 +55,14 @@ interface DashboardCustomizerProps {
 export const DashboardCustomizer = ({ onSave }: DashboardCustomizerProps) => {
   const [widgets, setWidgets] = useState<WidgetConfig[]>(() => {
     const saved = localStorage.getItem("merchantDashboardLayout");
-    return saved ? JSON.parse(saved) : defaultWidgets;
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch {
+        return defaultWidgets;
+      }
+    }
+    return defaultWidgets;
   });
   const [hasChanges, setHasChanges] = useState(false);
 
@@ -115,7 +131,7 @@ export const DashboardCustomizer = ({ onSave }: DashboardCustomizerProps) => {
       <CardContent className="space-y-4">
         <div className="space-y-2">
           {sortedWidgets.map((widget, index) => {
-            const Icon = widget.icon;
+            const Icon = widgetIcons[widget.id] || LayoutGrid;
             return (
               <div
                 key={widget.id}
