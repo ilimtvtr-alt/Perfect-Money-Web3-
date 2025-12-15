@@ -31,6 +31,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useMerchantTransactions, TransactionFilters } from "@/hooks/useMerchantTransactions";
+import { TransactionAnalyticsChart } from "@/components/merchant/TransactionAnalyticsChart";
 import { format, formatDistanceToNow } from "date-fns";
 import { cn } from "@/lib/utils";
 
@@ -202,6 +203,9 @@ const MerchantTransactions = () => {
               </CardContent>
             </Card>
           </div>
+
+          {/* Analytics Chart */}
+          <TransactionAnalyticsChart transactions={transactions} />
 
           {/* Transactions Table */}
           <Card className="bg-card/50 backdrop-blur-sm">
