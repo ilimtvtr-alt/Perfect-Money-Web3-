@@ -19,7 +19,8 @@ import {
   DollarSign,
   Activity,
   CheckCircle2,
-  Download
+  Download,
+  CalendarIcon
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Input } from "@/components/ui/input";
@@ -27,8 +28,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useMerchantTransactions, TransactionFilters } from "@/hooks/useMerchantTransactions";
-import { formatDistanceToNow } from "date-fns";
+import { format, formatDistanceToNow } from "date-fns";
+import { cn } from "@/lib/utils";
 
 const MerchantTransactions = () => {
   const [currentPage, setCurrentPage] = useState(1);
@@ -41,6 +45,8 @@ const MerchantTransactions = () => {
     status: 'all',
     minAmount: '',
     maxAmount: '',
+    dateFrom: undefined,
+    dateTo: undefined,
   });
 
   const { transactions, isLoading, refetch, filterTransactions, getStats } = useMerchantTransactions();
@@ -247,7 +253,64 @@ const MerchantTransactions = () => {
                 </div>
 
                 {showFilters && (
-                  <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 p-4 border border-border rounded-lg bg-muted/20">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 p-4 border border-border rounded-lg bg-muted/20">
+                    {/* Date From */}
+                    <div>
+                      <label className="text-sm text-muted-foreground mb-1 block">From Date</label>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button
+                            variant="outline"
+                            className={cn(
+                              "w-full justify-start text-left font-normal",
+                              !filters.dateFrom && "text-muted-foreground"
+                            )}
+                          >
+                            <CalendarIcon className="mr-2 h-4 w-4" />
+                            {filters.dateFrom ? format(filters.dateFrom, "PP") : "Pick date"}
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                          <Calendar
+                            mode="single"
+                            selected={filters.dateFrom}
+                            onSelect={(date) => setFilters(f => ({ ...f, dateFrom: date }))}
+                            initialFocus
+                            className={cn("p-3 pointer-events-auto")}
+                          />
+                        </PopoverContent>
+                      </Popover>
+                    </div>
+
+                    {/* Date To */}
+                    <div>
+                      <label className="text-sm text-muted-foreground mb-1 block">To Date</label>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button
+                            variant="outline"
+                            className={cn(
+                              "w-full justify-start text-left font-normal",
+                              !filters.dateTo && "text-muted-foreground"
+                            )}
+                          >
+                            <CalendarIcon className="mr-2 h-4 w-4" />
+                            {filters.dateTo ? format(filters.dateTo, "PP") : "Pick date"}
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-auto p-0" align="start">
+                          <Calendar
+                            mode="single"
+                            selected={filters.dateTo}
+                            onSelect={(date) => setFilters(f => ({ ...f, dateTo: date }))}
+                            initialFocus
+                            className={cn("p-3 pointer-events-auto")}
+                          />
+                        </PopoverContent>
+                      </Popover>
+                    </div>
+
+                    {/* Status */}
                     <div>
                       <label className="text-sm text-muted-foreground mb-1 block">Status</label>
                       <Select
@@ -266,8 +329,9 @@ const MerchantTransactions = () => {
                       </Select>
                     </div>
                     
+                    {/* Min Amount */}
                     <div>
-                      <label className="text-sm text-muted-foreground mb-1 block">Min Amount (PM)</label>
+                      <label className="text-sm text-muted-foreground mb-1 block">Min Amount</label>
                       <Input
                         type="number"
                         placeholder="0"
@@ -276,8 +340,9 @@ const MerchantTransactions = () => {
                       />
                     </div>
                     
+                    {/* Max Amount */}
                     <div>
-                      <label className="text-sm text-muted-foreground mb-1 block">Max Amount (PM)</label>
+                      <label className="text-sm text-muted-foreground mb-1 block">Max Amount</label>
                       <Input
                         type="number"
                         placeholder="∞"
@@ -286,6 +351,7 @@ const MerchantTransactions = () => {
                       />
                     </div>
                     
+                    {/* Clear Button */}
                     <div className="flex items-end">
                       <Button
                         variant="outline"
@@ -295,6 +361,8 @@ const MerchantTransactions = () => {
                           status: 'all',
                           minAmount: '',
                           maxAmount: '',
+                          dateFrom: undefined,
+                          dateTo: undefined,
                         })}
                       >
                         Clear Filters
