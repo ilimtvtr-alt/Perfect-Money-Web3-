@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Header } from "@/components/Header";
@@ -18,11 +18,13 @@ import {
   TrendingUp,
   DollarSign,
   Activity,
-  CheckCircle2
+  CheckCircle2,
+  Download
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMerchantTransactions, TransactionFilters } from "@/hooks/useMerchantTransactions";
@@ -75,6 +77,46 @@ const MerchantTransactions = () => {
   const handleRefresh = () => {
     refetch();
   };
+
+  const exportToCSV = useCallback(() => {
+    if (filteredTransactions.length === 0) {
+      toast.error('No transactions to export');
+      return;
+    }
+
+    // CSV headers
+    const headers = ['Transaction ID', 'TX Hash', 'Customer Address', 'Amount (PM)', 'Status', 'Date', 'Time'];
+    
+    // CSV rows
+    const rows = filteredTransactions.map(tx => [
+      tx.id,
+      tx.txHash,
+      tx.customer,
+      parseFloat(tx.amount).toFixed(4),
+      tx.status,
+      tx.timestamp.toLocaleDateString(),
+      tx.timestamp.toLocaleTimeString(),
+    ]);
+
+    // Combine headers and rows
+    const csvContent = [
+      headers.join(','),
+      ...rows.map(row => row.map(cell => `"${cell}"`).join(','))
+    ].join('\n');
+
+    // Create and download file
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    link.setAttribute('download', `merchant-transactions-${new Date().toISOString().split('T')[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    toast.success(`Exported ${filteredTransactions.length} transactions to CSV`);
+  }, [filteredTransactions]);
 
   return (
     <div className="min-h-screen bg-background flex flex-col pb-20 lg:pb-0">
@@ -160,7 +202,16 @@ const MerchantTransactions = () => {
             <CardHeader className="pb-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <CardTitle>All Transactions</CardTitle>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={exportToCSV}
+                    disabled={filteredTransactions.length === 0}
+                  >
+                    <Download className="h-4 w-4 mr-2" />
+                    Export CSV
+                  </Button>
                   <Button
                     variant="outline"
                     size="sm"
