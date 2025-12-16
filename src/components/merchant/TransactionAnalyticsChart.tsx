@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from "recharts";
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell, Legend } from "recharts";
 import { MerchantTransaction } from "@/hooks/useMerchantTransactions";
 import { format, subDays, startOfDay, startOfWeek, startOfMonth, eachDayOfInterval, eachWeekOfInterval, eachMonthOfInterval } from "date-fns";
 import pmLogo from "@/assets/pm-logo-new.png";
@@ -11,6 +11,12 @@ type Period = "daily" | "weekly" | "monthly";
 interface TransactionAnalyticsChartProps {
   transactions: MerchantTransaction[];
 }
+
+const STATUS_COLORS = {
+  completed: "hsl(142, 76%, 36%)",
+  pending: "hsl(48, 96%, 53%)",
+  failed: "hsl(0, 84%, 60%)",
+};
 
 export const TransactionAnalyticsChart = ({ transactions }: TransactionAnalyticsChartProps) => {
   const [period, setPeriod] = useState<Period>("daily");
@@ -87,6 +93,18 @@ export const TransactionAnalyticsChart = ({ transactions }: TransactionAnalytics
     });
   }, [transactions, period]);
 
+  const statusData = useMemo(() => {
+    const completed = transactions.filter(tx => tx.status === 'completed').length;
+    const pending = transactions.filter(tx => tx.status === 'pending').length;
+    const failed = transactions.filter(tx => tx.status === 'failed').length;
+    
+    return [
+      { name: 'Completed', value: completed, color: STATUS_COLORS.completed },
+      { name: 'Pending', value: pending, color: STATUS_COLORS.pending },
+      { name: 'Failed', value: failed, color: STATUS_COLORS.failed },
+    ].filter(item => item.value > 0);
+  }, [transactions]);
+
   const totalVolume = useMemo(() => {
     return chartData.reduce((sum, item) => sum + item.volume, 0);
   }, [chartData]);
@@ -125,7 +143,7 @@ export const TransactionAnalyticsChart = ({ transactions }: TransactionAnalytics
         </div>
       </div>
       
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Volume Chart */}
         <div>
           <p className="text-sm text-muted-foreground mb-2">Volume Trend</p>
@@ -200,6 +218,49 @@ export const TransactionAnalyticsChart = ({ transactions }: TransactionAnalytics
                   radius={[4, 4, 0, 0]}
                 />
               </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        {/* Status Distribution Pie Chart */}
+        <div>
+          <p className="text-sm text-muted-foreground mb-2">Status Distribution</p>
+          <div className="h-[200px]">
+            <ResponsiveContainer width="100%" height="100%">
+              {statusData.length > 0 ? (
+                <PieChart>
+                  <Pie
+                    data={statusData}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={40}
+                    outerRadius={70}
+                    paddingAngle={2}
+                    dataKey="value"
+                  >
+                    {statusData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip 
+                    contentStyle={{ 
+                      backgroundColor: 'hsl(var(--card))', 
+                      border: '1px solid hsl(var(--border))',
+                      borderRadius: '8px'
+                    }}
+                    formatter={(value: number, name: string) => [`${value} transactions`, name]}
+                  />
+                  <Legend 
+                    verticalAlign="bottom"
+                    height={36}
+                    formatter={(value) => <span className="text-xs text-foreground">{value}</span>}
+                  />
+                </PieChart>
+              ) : (
+                <div className="flex items-center justify-center h-full text-muted-foreground text-sm">
+                  No transaction data
+                </div>
+              )}
             </ResponsiveContainer>
           </div>
         </div>
