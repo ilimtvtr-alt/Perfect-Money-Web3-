@@ -1,10 +1,16 @@
+import { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { CheckCircle, Crown, Zap, Wallet } from "lucide-react";
+import { CheckCircle, Crown, Zap, Wallet, Loader2, AlertCircle } from "lucide-react";
 import { toast } from "sonner";
-import { useAccount } from "wagmi";
+import { useAccount, useReadContract, useWriteContract, useWaitForTransactionReceipt } from "wagmi";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
+import { parseEther, formatEther } from "viem";
+import { PMTokenABI } from "@/contracts/abis";
+import { PMMerchantABI } from "@/contracts/merchantABI";
+import { getContractAddress, ChainId } from "@/contracts/addresses";
+import pmLogo from "@/assets/pm-logo-new.png";
 
 interface MerchantSubscriptionModalProps {
   open: boolean;
@@ -17,14 +23,37 @@ export const MerchantSubscriptionModal = ({
   onOpenChange, 
   onSubscribe 
 }: MerchantSubscriptionModalProps) => {
-  const { address, isConnected } = useAccount();
+  const { address, isConnected, chainId } = useAccount();
   const { openConnectModal } = useConnectModal();
+  const { writeContractAsync } = useWriteContract();
+  const [isSubscribing, setIsSubscribing] = useState(false);
+  const [subscribingTier, setSubscribingTier] = useState<number | null>(null);
   const walletAddress = address || "";
+
+  // Get contract addresses
+  const tokenAddress = chainId ? getContractAddress(chainId as ChainId, 'PMToken') : undefined;
+  const merchantAddress = chainId ? getContractAddress(chainId as ChainId, 'PMMerchant') : undefined;
+  const isContractDeployed = merchantAddress && merchantAddress !== "0x0000000000000000000000000000000000000000";
+
+  // Fetch user's PM token balance
+  const { data: pmBalance, isLoading: isLoadingBalance } = useReadContract({
+    address: tokenAddress as `0x${string}`,
+    abi: PMTokenABI,
+    functionName: 'balanceOf',
+    args: address ? [address] : undefined,
+    query: {
+      enabled: !!tokenAddress && !!address,
+    }
+  });
+
+  const userBalance = pmBalance ? formatEther(pmBalance as bigint) : "0";
+  const userBalanceNumber = parseFloat(userBalance);
 
   const plans = [
     {
       name: "Starter",
-      price: "10,000 PM",
+      price: "10,000",
+      priceNumber: 10000,
       period: "/year",
       icon: Zap,
       tier: 0,
@@ -38,7 +67,8 @@ export const MerchantSubscriptionModal = ({
     },
     {
       name: "Professional",
-      price: "25,000 PM",
+      price: "25,000",
+      priceNumber: 25000,
       period: "/year",
       icon: Crown,
       popular: true,
@@ -56,7 +86,7 @@ export const MerchantSubscriptionModal = ({
     }
   ];
 
-  const handleSubscribe = async (planName: string) => {
+  const handleSubscribe = async (plan: typeof plans[0]) => {
     if (!isConnected || !walletAddress) {
       toast.error("Please connect your wallet first");
       if (openConnectModal) {
@@ -64,14 +94,62 @@ export const MerchantSubscriptionModal = ({
       }
       return;
     }
-    
-    toast.success(`Subscribing to ${planName} plan...`);
-    setTimeout(() => {
-      onSubscribe(planName, walletAddress);
+
+    // Check if contract is deployed
+    if (!isContractDeployed) {
+      toast.error("Merchant contract not yet deployed. Please try again later.");
+      return;
+    }
+
+    // Check if user has enough PM tokens
+    if (userBalanceNumber < plan.priceNumber) {
+      toast.error(`Insufficient PM balance. You need ${plan.price} PM but have ${userBalanceNumber.toLocaleString()} PM`);
+      return;
+    }
+
+    setIsSubscribing(true);
+    setSubscribingTier(plan.tier);
+
+    try {
+      // Step 1: Approve PM tokens
+      toast.info("Step 1/2: Approving PM tokens...");
+      const approveHash = await writeContractAsync({
+        address: tokenAddress as `0x${string}`,
+        abi: PMTokenABI,
+        functionName: 'approve',
+        args: [merchantAddress as `0x${string}`, parseEther(plan.priceNumber.toString())],
+      } as any);
+
+      toast.info("Waiting for approval confirmation...");
+      // Wait a bit for the transaction to be mined
+      await new Promise(resolve => setTimeout(resolve, 3000));
+
+      // Step 2: Subscribe
+      toast.info("Step 2/2: Subscribing to merchant plan...");
+      const subscribeHash = await writeContractAsync({
+        address: merchantAddress as `0x${string}`,
+        abi: PMMerchantABI,
+        functionName: 'subscribe',
+        args: [plan.tier],
+      } as any);
+
+      toast.success(`Successfully subscribed to ${plan.name} plan!`);
+      onSubscribe(plan.name, walletAddress);
       onOpenChange(false);
-      toast.success(`Successfully subscribed to ${planName}!`);
-    }, 1500);
+    } catch (error: any) {
+      console.error("Subscription error:", error);
+      if (error?.message?.includes("user rejected")) {
+        toast.error("Transaction cancelled by user");
+      } else {
+        toast.error(error?.shortMessage || error?.message || "Subscription failed. Please try again.");
+      }
+    } finally {
+      setIsSubscribing(false);
+      setSubscribingTier(null);
+    }
   };
+
+  const canAfford = (priceNumber: number) => userBalanceNumber >= priceNumber;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -84,9 +162,17 @@ export const MerchantSubscriptionModal = ({
             Select a plan to start accepting PM token payments
           </p>
           {isConnected && walletAddress && (
-            <div className="flex items-center justify-center gap-2 mt-2 p-2 bg-primary/10 rounded-lg">
-              <Wallet className="h-4 w-4 text-primary" />
-              <span className="text-sm font-mono">{walletAddress.slice(0, 6)}...{walletAddress.slice(-4)}</span>
+            <div className="flex flex-col items-center gap-2 mt-2">
+              <div className="flex items-center gap-2 p-2 bg-primary/10 rounded-lg">
+                <Wallet className="h-4 w-4 text-primary" />
+                <span className="text-sm font-mono">{walletAddress.slice(0, 6)}...{walletAddress.slice(-4)}</span>
+              </div>
+              <div className="flex items-center gap-2 p-2 bg-muted/50 rounded-lg">
+                <img src={pmLogo} alt="PM" className="h-4 w-4" />
+                <span className="text-sm font-semibold">
+                  Balance: {isLoadingBalance ? "Loading..." : `${parseFloat(userBalance).toLocaleString()} PM`}
+                </span>
+              </div>
             </div>
           )}
           {!isConnected && (
@@ -104,6 +190,9 @@ export const MerchantSubscriptionModal = ({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-6">
           {plans.map((plan) => {
             const Icon = plan.icon;
+            const affordable = canAfford(plan.priceNumber);
+            const isThisSubscribing = isSubscribing && subscribingTier === plan.tier;
+            
             return (
               <Card 
                 key={plan.name} 
@@ -111,7 +200,7 @@ export const MerchantSubscriptionModal = ({
                   plan.popular 
                     ? 'border-2 border-primary shadow-glow' 
                     : 'border border-border'
-                }`}
+                } ${!affordable && isConnected ? 'opacity-70' : ''}`}
               >
                 {plan.popular && (
                   <div className="absolute -top-3 left-1/2 -translate-x-1/2">
@@ -128,6 +217,8 @@ export const MerchantSubscriptionModal = ({
                   <h3 className="text-2xl font-bold mb-2">{plan.name}</h3>
                   <div className="flex items-baseline justify-center gap-1">
                     <span className="text-4xl font-bold text-primary">{plan.price}</span>
+                    <img src={pmLogo} alt="PM" className="h-5 w-5 ml-1" />
+                    <span className="font-semibold">PM</span>
                     <span className="text-muted-foreground">{plan.period}</span>
                   </div>
                 </div>
@@ -141,12 +232,34 @@ export const MerchantSubscriptionModal = ({
                   ))}
                 </ul>
 
+                {!isContractDeployed ? (
+                  <div className="text-center p-3 bg-yellow-500/10 rounded-lg border border-yellow-500/30 mb-3">
+                    <AlertCircle className="h-4 w-4 text-yellow-500 mx-auto mb-1" />
+                    <p className="text-xs text-yellow-500">Contract not deployed yet</p>
+                  </div>
+                ) : isConnected && !affordable ? (
+                  <div className="text-center p-3 bg-red-500/10 rounded-lg border border-red-500/30 mb-3">
+                    <AlertCircle className="h-4 w-4 text-red-500 mx-auto mb-1" />
+                    <p className="text-xs text-red-500">
+                      Need {(plan.priceNumber - userBalanceNumber).toLocaleString()} more PM
+                    </p>
+                  </div>
+                ) : null}
+
                 <Button 
                   variant={plan.popular ? "gradient" : "outline"}
                   className="w-full"
-                  onClick={() => handleSubscribe(plan.name)}
+                  onClick={() => handleSubscribe(plan)}
+                  disabled={isSubscribing || (isConnected && !affordable) || !isContractDeployed}
                 >
-                  Subscribe to {plan.name}
+                  {isThisSubscribing ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Processing...
+                    </>
+                  ) : (
+                    `Subscribe to ${plan.name}`
+                  )}
                 </Button>
               </Card>
             );
