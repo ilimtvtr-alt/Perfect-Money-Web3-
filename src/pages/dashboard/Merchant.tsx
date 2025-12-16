@@ -32,19 +32,26 @@ const MerchantPage = () => {
     useIsSubscriptionActive, 
     useSubscriptionInfo, 
     useMerchantStats,
-    subscribe: blockchainSubscribe 
+    useMerchantRevenue,
+    useMerchantTransactionCount,
+    useTotalActiveLinks,
+    subscribe: blockchainSubscribe,
+    isContractReady 
   } = useMerchant();
   
-  const { data: isActiveOnChain, isLoading: isCheckingSubscription } = useIsSubscriptionActive();
+  const { data: isActiveOnChain, isLoading: isCheckingSubscription, refetch: refetchSubscription } = useIsSubscriptionActive();
   const { data: subscriptionInfoData, refetch: refetchSubscriptionInfo } = useSubscriptionInfo();
   const { data: merchantStatsData, refetch: refetchMerchantStats } = useMerchantStats();
+  const { data: merchantRevenueData } = useMerchantRevenue();
+  const { data: merchantTxCountData } = useMerchantTransactionCount();
+  const { data: totalActiveLinksData } = useTotalActiveLinks();
 
   const [isSubscribed, setIsSubscribed] = useState(false);
   const [showSubscriptionModal, setShowSubscriptionModal] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
-  const [subscriptionPlan, setSubscriptionPlan] = useState("Professional");
+  const [subscriptionPlan, setSubscriptionPlan] = useState("--");
   const [subscriptionExpiry, setSubscriptionExpiry] = useState<Date | null>(null);
-  const [timeRemaining, setTimeRemaining] = useState("");
+  const [timeRemaining, setTimeRemaining] = useState("--");
   const [apiKey, setApiKey] = useState("");
   const [totalRevenue, setTotalRevenue] = useState("0");
   const [totalTransactions, setTotalTransactions] = useState(0);
@@ -52,10 +59,16 @@ const MerchantPage = () => {
   const navigate = useNavigate();
   const transactionsPerPage = 10;
 
-  // Check blockchain subscription first, fallback to localStorage
+  // Check blockchain subscription status
   useEffect(() => {
-    if (isConnected && walletAddress) {
-      // Check if we have on-chain subscription data
+    if (!isConnected || !walletAddress) {
+      setIsSubscribed(false);
+      setShowSubscriptionModal(true);
+      return;
+    }
+
+    // If contract is ready, use blockchain data
+    if (isContractReady()) {
       if (isActiveOnChain !== undefined) {
         if (isActiveOnChain) {
           setIsSubscribed(true);
@@ -64,56 +77,41 @@ const MerchantPage = () => {
             const data = subscriptionInfoData as readonly [number, bigint, boolean, bigint, bigint, bigint, bigint, bigint, bigint];
             const tier = data[0];
             const endTime = data[1];
-            const revenue = data[7];
-            const totalTx = data[8];
             setSubscriptionPlan(tier === 0 ? "Starter" : "Professional");
             setSubscriptionExpiry(new Date(Number(endTime) * 1000));
-            setTotalRevenue(formatEther(revenue || BigInt(0)));
-            setTotalTransactions(Number(totalTx || 0));
           }
-        } else {
-          // Fall back to localStorage check
-          const subscriptions = JSON.parse(localStorage.getItem("merchantSubscriptions") || "{}");
-          const subscription = subscriptions[walletAddress];
-          
-          if (subscription && subscription.subscribed) {
-            setIsSubscribed(true);
-            setSubscriptionPlan(subscription.plan);
-            setSubscriptionExpiry(new Date(subscription.expiry));
-          } else {
-            setIsSubscribed(false);
-            setShowSubscriptionModal(true);
-          }
-        }
-      } else {
-        // No blockchain data, check localStorage
-        const subscriptions = JSON.parse(localStorage.getItem("merchantSubscriptions") || "{}");
-        const subscription = subscriptions[walletAddress];
-        
-        if (subscription && subscription.subscribed) {
-          setIsSubscribed(true);
-          setSubscriptionPlan(subscription.plan);
-          setSubscriptionExpiry(new Date(subscription.expiry));
         } else {
           setIsSubscribed(false);
           setShowSubscriptionModal(true);
         }
       }
     } else {
+      // Contract not deployed - show subscription modal
       setIsSubscribed(false);
       setShowSubscriptionModal(true);
     }
-  }, [isConnected, walletAddress, isActiveOnChain, subscriptionInfoData]);
+  }, [isConnected, walletAddress, isActiveOnChain, subscriptionInfoData, isContractReady]);
 
-  // Update merchant stats from blockchain
+  // Update stats from blockchain - real-time data
   useEffect(() => {
-    if (merchantStatsData) {
+    // Revenue from merchantRevenue
+    if (merchantRevenueData !== undefined) {
+      setTotalRevenue(formatEther(merchantRevenueData as bigint));
+    }
+    
+    // Transaction count from merchantTransactions
+    if (merchantTxCountData !== undefined) {
+      setTotalTransactions(Number(merchantTxCountData));
+    }
+    
+    // Active links from totalActiveLinks or merchantStats
+    if (totalActiveLinksData !== undefined) {
+      setActiveLinks(Number(totalActiveLinksData));
+    } else if (merchantStatsData) {
       const data = merchantStatsData as readonly [bigint, bigint, bigint];
-      setTotalRevenue(formatEther(data[0] || BigInt(0)));
-      setTotalTransactions(Number(data[1] || 0));
       setActiveLinks(Number(data[2] || 0));
     }
-  }, [merchantStatsData]);
+  }, [merchantRevenueData, merchantTxCountData, totalActiveLinksData, merchantStatsData]);
 
   // Generate API key on subscription (with real-time generation)
   useEffect(() => {
@@ -173,42 +171,27 @@ const MerchantPage = () => {
       }, 1000);
 
       return () => clearInterval(timer);
+    } else {
+      setTimeRemaining("--");
     }
   }, [subscriptionExpiry, isSubscribed]);
 
-  const handleSubscribe = (plan: string, walletAddress: string) => {
+  const handleSubscribe = async (plan: string, walletAddress: string) => {
+    // This is called after successful blockchain subscription
     setIsSubscribed(true);
     setSubscriptionPlan(plan);
     const expiry = new Date();
     expiry.setFullYear(expiry.getFullYear() + 1);
     setSubscriptionExpiry(expiry);
     
-    // Store subscription with wallet address
-    const subscriptions = JSON.parse(localStorage.getItem("merchantSubscriptions") || "{}");
-    subscriptions[walletAddress] = {
-      plan,
-      expiry: expiry.toISOString(),
-      subscribed: true
-    };
-    localStorage.setItem("merchantSubscriptions", JSON.stringify(subscriptions));
+    // Refetch subscription data from blockchain
+    refetchSubscription();
+    refetchSubscriptionInfo();
+    refetchMerchantStats();
   };
 
-  const [merchantTransactions, setMerchantTransactions] = useState<any[]>(() => {
-    const stored = localStorage.getItem("merchantTransactions");
-    return stored ? JSON.parse(stored) : [];
-  });
-
-  useEffect(() => {
-    const updateTransactions = () => {
-      const stored = localStorage.getItem("merchantTransactions");
-      if (stored) {
-        setMerchantTransactions(JSON.parse(stored));
-      }
-    };
-
-    window.addEventListener("merchantTransactionUpdate", updateTransactions);
-    return () => window.removeEventListener("merchantTransactionUpdate", updateTransactions);
-  }, []);
+  // Transactions will be fetched from blockchain - initialize empty
+  const [merchantTransactions, setMerchantTransactions] = useState<any[]>([]);
 
   const totalPages = Math.ceil(merchantTransactions.length / transactionsPerPage);
   const startIndex = (currentPage - 1) * transactionsPerPage;

@@ -3,10 +3,7 @@ import { parseEther, formatEther } from 'viem';
 import { toast } from 'sonner';
 import { PMMerchantABI } from '@/contracts/merchantABI';
 import { PMTokenABI } from '@/contracts/abis';
-import { getContractAddress } from '@/contracts/addresses';
-
-// Placeholder address - update after deployment
-const MERCHANT_CONTRACT_ADDRESS = "0x0000000000000000000000000000000000000000";
+import { getContractAddress, ChainId } from '@/contracts/addresses';
 
 export const useMerchant = () => {
   const { address, chainId } = useAccount();
@@ -14,12 +11,17 @@ export const useMerchant = () => {
 
   const getTokenAddress = () => {
     if (!chainId) return undefined;
-    return getContractAddress(chainId as any, 'PMToken' as any);
+    return getContractAddress(chainId as ChainId, 'PMToken');
   };
 
   const getMerchantAddress = () => {
-    // Return placeholder for now - update with actual deployed address
-    return MERCHANT_CONTRACT_ADDRESS;
+    if (!chainId) return undefined;
+    return getContractAddress(chainId as ChainId, 'PMMerchant');
+  };
+
+  const isContractReady = () => {
+    const addr = getMerchantAddress();
+    return !!addr && addr !== "0x0000000000000000000000000000000000000000";
   };
 
   // Check if subscription is active
@@ -31,7 +33,7 @@ export const useMerchant = () => {
       functionName: 'isSubscriptionActive',
       args: address ? [address] : undefined,
       query: {
-        enabled: !!merchantAddress && !!address && merchantAddress !== "0x0000000000000000000000000000000000000000",
+        enabled: isContractReady() && !!address,
       }
     });
   };
@@ -45,7 +47,7 @@ export const useMerchant = () => {
       functionName: 'getSubscriptionInfo',
       args: address ? [address] : undefined,
       query: {
-        enabled: !!merchantAddress && !!address && merchantAddress !== "0x0000000000000000000000000000000000000000",
+        enabled: isContractReady() && !!address,
       }
     });
   };
@@ -59,7 +61,49 @@ export const useMerchant = () => {
       functionName: 'getMerchantStats',
       args: address ? [address] : undefined,
       query: {
-        enabled: !!merchantAddress && !!address && merchantAddress !== "0x0000000000000000000000000000000000000000",
+        enabled: isContractReady() && !!address,
+      }
+    });
+  };
+
+  // Get merchant revenue
+  const useMerchantRevenue = () => {
+    const merchantAddress = getMerchantAddress();
+    return useReadContract({
+      address: merchantAddress as `0x${string}`,
+      abi: PMMerchantABI,
+      functionName: 'merchantRevenue',
+      args: address ? [address] : undefined,
+      query: {
+        enabled: isContractReady() && !!address,
+      }
+    });
+  };
+
+  // Get merchant transactions count
+  const useMerchantTransactionCount = () => {
+    const merchantAddress = getMerchantAddress();
+    return useReadContract({
+      address: merchantAddress as `0x${string}`,
+      abi: PMMerchantABI,
+      functionName: 'merchantTransactions',
+      args: address ? [address] : undefined,
+      query: {
+        enabled: isContractReady() && !!address,
+      }
+    });
+  };
+
+  // Get merchant API calls count
+  const useMerchantApiCalls = () => {
+    const merchantAddress = getMerchantAddress();
+    return useReadContract({
+      address: merchantAddress as `0x${string}`,
+      abi: PMMerchantABI,
+      functionName: 'merchantApiCalls',
+      args: address ? [address] : undefined,
+      query: {
+        enabled: isContractReady() && !!address,
       }
     });
   };
@@ -73,7 +117,7 @@ export const useMerchant = () => {
       functionName: 'getTierConfig',
       args: [tier],
       query: {
-        enabled: !!merchantAddress && merchantAddress !== "0x0000000000000000000000000000000000000000",
+        enabled: isContractReady(),
       }
     });
   };
@@ -86,7 +130,46 @@ export const useMerchant = () => {
       abi: PMMerchantABI,
       functionName: 'getGlobalStats',
       query: {
-        enabled: !!merchantAddress && merchantAddress !== "0x0000000000000000000000000000000000000000",
+        enabled: isContractReady(),
+      }
+    });
+  };
+
+  // Get total subscribers
+  const useTotalSubscribers = () => {
+    const merchantAddress = getMerchantAddress();
+    return useReadContract({
+      address: merchantAddress as `0x${string}`,
+      abi: PMMerchantABI,
+      functionName: 'totalSubscribers',
+      query: {
+        enabled: isContractReady(),
+      }
+    });
+  };
+
+  // Get total revenue
+  const useTotalRevenue = () => {
+    const merchantAddress = getMerchantAddress();
+    return useReadContract({
+      address: merchantAddress as `0x${string}`,
+      abi: PMMerchantABI,
+      functionName: 'totalRevenue',
+      query: {
+        enabled: isContractReady(),
+      }
+    });
+  };
+
+  // Get total active links
+  const useTotalActiveLinks = () => {
+    const merchantAddress = getMerchantAddress();
+    return useReadContract({
+      address: merchantAddress as `0x${string}`,
+      abi: PMMerchantABI,
+      functionName: 'totalActiveLinks',
+      query: {
+        enabled: isContractReady(),
       }
     });
   };
@@ -100,7 +183,7 @@ export const useMerchant = () => {
       functionName: 'getABTestCount',
       args: address ? [address] : undefined,
       query: {
-        enabled: !!merchantAddress && !!address && merchantAddress !== "0x0000000000000000000000000000000000000000",
+        enabled: isContractReady() && !!address,
       }
     });
   };
@@ -111,7 +194,7 @@ export const useMerchant = () => {
       const merchantAddress = getMerchantAddress();
       const tokenAddress = getTokenAddress();
       
-      if (!merchantAddress || merchantAddress === "0x0000000000000000000000000000000000000000") {
+      if (!isContractReady()) {
         throw new Error('Merchant contract not deployed');
       }
       if (!tokenAddress) throw new Error('Token contract not found');
@@ -150,7 +233,7 @@ export const useMerchant = () => {
   const renewSubscription = async () => {
     try {
       const merchantAddress = getMerchantAddress();
-      if (!merchantAddress || merchantAddress === "0x0000000000000000000000000000000000000000") {
+      if (!isContractReady()) {
         throw new Error('Merchant contract not deployed');
       }
 
@@ -172,7 +255,7 @@ export const useMerchant = () => {
   const cancelSubscription = async () => {
     try {
       const merchantAddress = getMerchantAddress();
-      if (!merchantAddress || merchantAddress === "0x0000000000000000000000000000000000000000") {
+      if (!isContractReady()) {
         throw new Error('Merchant contract not deployed');
       }
 
@@ -194,7 +277,7 @@ export const useMerchant = () => {
   const createABTest = async (variantAName: string, variantBName: string) => {
     try {
       const merchantAddress = getMerchantAddress();
-      if (!merchantAddress || merchantAddress === "0x0000000000000000000000000000000000000000") {
+      if (!isContractReady()) {
         throw new Error('Merchant contract not deployed');
       }
 
@@ -217,7 +300,7 @@ export const useMerchant = () => {
   const recordABTestConversion = async (testId: number) => {
     try {
       const merchantAddress = getMerchantAddress();
-      if (!merchantAddress || merchantAddress === "0x0000000000000000000000000000000000000000") {
+      if (!isContractReady()) {
         throw new Error('Merchant contract not deployed');
       }
 
@@ -238,8 +321,14 @@ export const useMerchant = () => {
     useIsSubscriptionActive,
     useSubscriptionInfo,
     useMerchantStats,
+    useMerchantRevenue,
+    useMerchantTransactionCount,
+    useMerchantApiCalls,
     useTierConfig,
     useGlobalStats,
+    useTotalSubscribers,
+    useTotalRevenue,
+    useTotalActiveLinks,
     useABTestCount,
     subscribe,
     renewSubscription,
@@ -247,5 +336,6 @@ export const useMerchant = () => {
     createABTest,
     recordABTestConversion,
     getMerchantAddress,
+    isContractReady,
   };
 };
