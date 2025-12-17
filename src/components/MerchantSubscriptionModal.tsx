@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CheckCircle, Crown, Zap, Wallet, Loader2, AlertCircle, ShoppingCart, RefreshCw } from "lucide-react";
@@ -192,9 +192,9 @@ export const MerchantSubscriptionModal = ({
           <DialogTitle className="text-2xl text-center mb-2">
             Choose Your Merchant Plan
           </DialogTitle>
-          <p className="text-center text-muted-foreground">
+          <DialogDescription className="text-center text-muted-foreground">
             Select a plan to start accepting PM token payments
-          </p>
+          </DialogDescription>
           {isConnected && walletAddress && (
             <div className="flex flex-col items-center gap-2 mt-2">
               <div className="flex items-center gap-2 p-2 bg-primary/10 rounded-lg">
