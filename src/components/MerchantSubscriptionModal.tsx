@@ -1,8 +1,9 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { CheckCircle, Crown, Zap, Wallet, Loader2, AlertCircle } from "lucide-react";
+import { CheckCircle, Crown, Zap, Wallet, Loader2, AlertCircle, ShoppingCart } from "lucide-react";
 import { toast } from "sonner";
 import { useAccount, useReadContract, useWriteContract, useWaitForTransactionReceipt } from "wagmi";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
@@ -25,6 +26,7 @@ export const MerchantSubscriptionModal = ({
 }: MerchantSubscriptionModalProps) => {
   const { address, isConnected, chainId } = useAccount();
   const { openConnectModal } = useConnectModal();
+  const navigate = useNavigate();
   const { writeContractAsync } = useWriteContract();
   const [isSubscribing, setIsSubscribing] = useState(false);
   const [subscribingTier, setSubscribingTier] = useState<number | null>(null);
@@ -240,9 +242,21 @@ export const MerchantSubscriptionModal = ({
                 ) : isConnected && !affordable ? (
                   <div className="text-center p-3 bg-red-500/10 rounded-lg border border-red-500/30 mb-3">
                     <AlertCircle className="h-4 w-4 text-red-500 mx-auto mb-1" />
-                    <p className="text-xs text-red-500">
+                    <p className="text-xs text-red-500 mb-2">
                       Need {(plan.priceNumber - userBalanceNumber).toLocaleString()} more PM
                     </p>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="text-xs"
+                      onClick={() => {
+                        onOpenChange(false);
+                        navigate("/dashboard/buy-token");
+                      }}
+                    >
+                      <ShoppingCart className="h-3 w-3 mr-1" />
+                      Buy PM Tokens
+                    </Button>
                   </div>
                 ) : null}
 
