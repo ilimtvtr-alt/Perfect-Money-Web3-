@@ -1,17 +1,23 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { CheckCircle, Crown, Zap, Wallet, Loader2, AlertCircle, ShoppingCart } from "lucide-react";
+import { CheckCircle, Crown, Zap, Wallet, Loader2, AlertCircle, ShoppingCart, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
-import { useAccount, useReadContract, useWriteContract, useWaitForTransactionReceipt } from "wagmi";
+import { useAccount, useReadContract, useWriteContract, useBalance } from "wagmi";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { parseEther, formatEther } from "viem";
 import { PMTokenABI } from "@/contracts/abis";
 import { PMMerchantABI } from "@/contracts/merchantABI";
 import { getContractAddress, ChainId } from "@/contracts/addresses";
 import pmLogo from "@/assets/pm-logo-new.png";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 interface MerchantSubscriptionModalProps {
   open: boolean;
@@ -30,15 +36,20 @@ export const MerchantSubscriptionModal = ({
   const { writeContractAsync } = useWriteContract();
   const [isSubscribing, setIsSubscribing] = useState(false);
   const [subscribingTier, setSubscribingTier] = useState<number | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const walletAddress = address || "";
+
+  // Current PM token price in BNB (can be updated from DEX or oracle)
+  // Default: 1 PM = 0.000001 BNB (example price)
+  const PM_PRICE_IN_BNB = 0.000001;
 
   // Get contract addresses
   const tokenAddress = chainId ? getContractAddress(chainId as ChainId, 'PMToken') : undefined;
   const merchantAddress = chainId ? getContractAddress(chainId as ChainId, 'PMMerchant') : undefined;
   const isContractDeployed = merchantAddress && merchantAddress !== "0x0000000000000000000000000000000000000000";
 
-  // Fetch user's PM token balance
-  const { data: pmBalance, isLoading: isLoadingBalance } = useReadContract({
+  // Fetch user's PM token balance with refetch capability
+  const { data: pmBalance, isLoading: isLoadingBalance, refetch: refetchBalance } = useReadContract({
     address: tokenAddress as `0x${string}`,
     abi: PMTokenABI,
     functionName: 'balanceOf',
@@ -50,6 +61,27 @@ export const MerchantSubscriptionModal = ({
 
   const userBalance = pmBalance ? formatEther(pmBalance as bigint) : "0";
   const userBalanceNumber = parseFloat(userBalance);
+
+  // Auto-refresh balance when modal opens
+  useEffect(() => {
+    if (open && address) {
+      setIsRefreshing(true);
+      refetchBalance().finally(() => setIsRefreshing(false));
+    }
+  }, [open, address, refetchBalance]);
+
+  // Manual refresh handler
+  const handleRefreshBalance = async () => {
+    setIsRefreshing(true);
+    await refetchBalance();
+    setIsRefreshing(false);
+    toast.success("Balance refreshed!");
+  };
+
+  // Calculate cost in BNB for tooltip
+  const calculateBnbCost = (pmAmount: number) => {
+    return (pmAmount * PM_PRICE_IN_BNB).toFixed(4);
+  };
 
   const plans = [
     {
@@ -172,8 +204,17 @@ export const MerchantSubscriptionModal = ({
               <div className="flex items-center gap-2 p-2 bg-muted/50 rounded-lg">
                 <img src={pmLogo} alt="PM" className="h-4 w-4" />
                 <span className="text-sm font-semibold">
-                  Balance: {isLoadingBalance ? "Loading..." : `${parseFloat(userBalance).toLocaleString()} PM`}
+                  Balance: {isLoadingBalance || isRefreshing ? "Loading..." : `${parseFloat(userBalance).toLocaleString()} PM`}
                 </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 w-6 p-0 ml-1"
+                  onClick={handleRefreshBalance}
+                  disabled={isRefreshing}
+                >
+                  <RefreshCw className={`h-3 w-3 ${isRefreshing ? 'animate-spin' : ''}`} />
+                </Button>
               </div>
             </div>
           )}
@@ -245,18 +286,32 @@ export const MerchantSubscriptionModal = ({
                     <p className="text-xs text-red-500 mb-2">
                       Need {(plan.priceNumber - userBalanceNumber).toLocaleString()} more PM
                     </p>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="text-xs"
-                      onClick={() => {
-                        onOpenChange(false);
-                        navigate("/dashboard/buy-token");
-                      }}
-                    >
-                      <ShoppingCart className="h-3 w-3 mr-1" />
-                      Buy PM Tokens
-                    </Button>
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="text-xs"
+                            onClick={() => {
+                              onOpenChange(false);
+                              navigate("/dashboard/buy-token");
+                            }}
+                          >
+                            <ShoppingCart className="h-3 w-3 mr-1" />
+                            Buy PM Tokens
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          <p className="text-xs">
+                            ~{calculateBnbCost(plan.priceNumber - userBalanceNumber)} BNB needed
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            1 PM ≈ {PM_PRICE_IN_BNB} BNB
+                          </p>
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
                   </div>
                 ) : null}
 
