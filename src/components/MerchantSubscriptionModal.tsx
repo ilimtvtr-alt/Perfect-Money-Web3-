@@ -4,7 +4,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { CheckCircle, Crown, Zap, Wallet, Loader2, AlertCircle, ShoppingCart, RefreshCw, Clock } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { CheckCircle, Crown, Zap, Wallet, Loader2, AlertCircle, ShoppingCart, RefreshCw, Clock, X, Minimize2 } from "lucide-react";
 import { toast } from "sonner";
 import { useAccount, useReadContract, useWriteContract, useBalance } from "wagmi";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
@@ -19,6 +20,26 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+
+// Skeleton component for plan cards
+const PlanCardSkeleton = () => (
+  <Card className="p-6 border border-border">
+    <div className="text-center mb-6">
+      <Skeleton className="h-14 w-14 rounded-lg mx-auto mb-4" />
+      <Skeleton className="h-8 w-32 mx-auto mb-2" />
+      <Skeleton className="h-10 w-40 mx-auto" />
+    </div>
+    <div className="space-y-3 mb-6">
+      {[1, 2, 3, 4, 5].map((i) => (
+        <div key={i} className="flex items-center gap-3">
+          <Skeleton className="h-5 w-5 rounded-full" />
+          <Skeleton className="h-4 flex-1" />
+        </div>
+      ))}
+    </div>
+    <Skeleton className="h-10 w-full" />
+  </Card>
+);
 
 interface MerchantSubscriptionModalProps {
   open: boolean;
@@ -222,10 +243,34 @@ export const MerchantSubscriptionModal = ({
 
   const canAfford = (priceNumber: number) => userBalanceNumber >= priceNumber;
 
+  const isLoadingPlans = isLoadingBalance && isConnected;
+
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto [&>button]:hidden">
+          {/* Custom Close/Minimize Buttons */}
+          <div className="absolute right-4 top-4 flex items-center gap-2 z-50">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-8 w-8 p-0 rounded-full hover:bg-muted"
+              onClick={() => onOpenChange(false)}
+              title="Minimize"
+            >
+              <Minimize2 className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-8 w-8 p-0 rounded-full hover:bg-destructive/10 hover:text-destructive"
+              onClick={() => onOpenChange(false)}
+              title="Close"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+
           <DialogHeader>
             <DialogTitle className="text-2xl text-center mb-2">
               Choose Your Merchant Plan
@@ -269,7 +314,12 @@ export const MerchantSubscriptionModal = ({
           </DialogHeader>
           
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-6">
-            {plans.map((plan) => {
+            {isLoadingPlans ? (
+              <>
+                <PlanCardSkeleton />
+                <PlanCardSkeleton />
+              </>
+            ) : plans.map((plan) => {
               const Icon = plan.icon;
               const affordable = canAfford(plan.priceNumber);
               const isThisSubscribing = isSubscribing && subscribingTier === plan.tier;

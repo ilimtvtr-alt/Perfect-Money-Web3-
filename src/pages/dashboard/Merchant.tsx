@@ -19,11 +19,19 @@ import { formatEther } from "viem";
 import { 
   ArrowLeft, Store, QrCode, Link as LinkIcon, ChevronLeft, ChevronRight, Eye, 
   Ticket, Users, TrendingUp, Zap, Shield, Globe, Smartphone, CreditCard, 
-  BarChart3, MessageSquare, Bell, Megaphone, Settings
+  BarChart3, MessageSquare, Bell, Megaphone, Settings, Home
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useAccount } from "wagmi";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
 
 const MerchantPage = () => {
   const { address, isConnected } = useAccount();
@@ -258,10 +266,36 @@ const MerchantPage = () => {
         <div className="md:hidden mb-6">
           <WalletCard showQuickFunctionsToggle={false} compact={true} />
         </div>
-        <Link to="/dashboard" className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors mb-6">
-          <ArrowLeft className="h-4 w-4" />
-          Back to Dashboard
-        </Link>
+        {/* Breadcrumb Navigation */}
+        <div className="flex items-center gap-4 mb-6">
+          <Button 
+            variant="ghost" 
+            size="sm" 
+            onClick={() => navigate('/dashboard')}
+            className="p-2"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <Breadcrumb>
+            <BreadcrumbList>
+              <BreadcrumbItem>
+                <BreadcrumbLink asChild>
+                  <Link to="/dashboard" className="flex items-center gap-1">
+                    <Home className="h-3.5 w-3.5" />
+                    Dashboard
+                  </Link>
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem>
+                <BreadcrumbPage className="flex items-center gap-1">
+                  <Store className="h-3.5 w-3.5" />
+                  Merchant
+                </BreadcrumbPage>
+              </BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb>
+        </div>
 
         <div className="max-w-4xl mx-auto">
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6 mb-8">
