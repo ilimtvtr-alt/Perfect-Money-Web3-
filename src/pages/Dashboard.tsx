@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Header } from "@/components/Header";
@@ -9,15 +9,55 @@ import { BscTransactionHistory } from "@/components/BscTransactionHistory";
 import { PortfolioValue } from "@/components/PortfolioValue";
 import { TokenPriceCards } from "@/components/TokenPriceCards";
 import { PWAInstallPrompt } from "@/components/PWAInstallPrompt";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Wallet, Send, ArrowDownToLine, ShoppingCart, TrendingUp, Users, Store, Gift, Handshake, ArrowDownUp, Shield, MessageCircle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAccount } from "wagmi";
 import { toast } from "sonner";
 
+// Dashboard skeleton component
+const DashboardSkeleton = () => (
+  <div className="space-y-6 px-0">
+    <Card className="p-6 bg-card/50 backdrop-blur-sm">
+      <div className="flex items-center gap-4">
+        <Skeleton className="h-16 w-16 rounded-full" />
+        <div className="space-y-2 flex-1">
+          <Skeleton className="h-4 w-32" />
+          <Skeleton className="h-6 w-48" />
+        </div>
+      </div>
+      <div className="grid grid-cols-4 gap-2 mt-4">
+        {[...Array(8)].map((_, i) => (
+          <Skeleton key={i} className="h-16 rounded-lg" />
+        ))}
+      </div>
+    </Card>
+    <Skeleton className="h-32 rounded-lg" />
+    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      {[...Array(4)].map((_, i) => (
+        <Skeleton key={i} className="h-24 rounded-lg" />
+      ))}
+    </div>
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {[...Array(4)].map((_, i) => (
+        <Skeleton key={i} className="h-28 rounded-lg" />
+      ))}
+    </div>
+  </div>
+);
+
 const Dashboard = () => {
   const navigate = useNavigate();
   const { isConnected } = useAccount();
   const [walletConnected, setWalletConnected] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
+  
+  useEffect(() => {
+    // Simulate initial loading
+    const timer = setTimeout(() => setIsLoading(false), 800);
+    return () => clearTimeout(timer);
+  }, []);
+  
   const connectWallet = async () => {
     // Placeholder for Web3 wallet connection
     toast.success("Wallet connected successfully!");
@@ -48,7 +88,7 @@ const Dashboard = () => {
                 Supports MetaMask, Trust Wallet, and WalletConnect
               </p>
             </Card>
-          </div> : <div className="space-y-6 px-0">
+          </div> : isLoading ? <DashboardSkeleton /> : <div className="space-y-6 px-0">
           {/* Wallet Card Component */}
             <WalletCard showQuickFunctionsToggle={true} />
             
