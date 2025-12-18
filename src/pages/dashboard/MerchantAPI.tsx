@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Code, Copy, Check, Globe, TestTube, Zap, Key, RefreshCw, ExternalLink, Shield, Lock, Send, Loader2, CheckCircle, XCircle, History, AlertTriangle, Activity, Wifi, WifiOff, Clock, Play, Pause, Trash2, Mail, BarChart3, Bell, Download } from "lucide-react";
+import { useNavigate, Link } from "react-router-dom";
+import { ArrowLeft, Code, Copy, Check, Globe, TestTube, Zap, Key, RefreshCw, ExternalLink, Shield, Lock, Send, Loader2, CheckCircle, XCircle, History, AlertTriangle, Activity, Wifi, WifiOff, Clock, Play, Pause, Trash2, Mail, BarChart3, Bell, Download, Home } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -24,6 +24,14 @@ import { WebhookPayloadValidator } from "@/components/webhook/WebhookPayloadVali
 import { EmbeddablePaymentWidget } from "@/components/merchant/EmbeddablePaymentWidget";
 import NotificationPreferences from "@/components/merchant/NotificationPreferences";
 import { useConnect } from "wagmi";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
 
 const MerchantAPI = () => {
   const navigate = useNavigate();
@@ -1371,10 +1379,28 @@ const MerchantAPI = () => {
       />
       
       <main className="container mx-auto px-4 py-6 space-y-6 flex-1">
-        <Button variant="ghost" onClick={() => navigate("/dashboard/merchant")} className="mb-4">
-          <ArrowLeft className="h-4 w-4 mr-2" />
-          Back to Merchant Dashboard
-        </Button>
+        <Breadcrumb className="mb-6">
+          <BreadcrumbList>
+            <BreadcrumbItem>
+              <BreadcrumbLink asChild>
+                <Link to="/dashboard" className="flex items-center gap-1">
+                  <Home className="h-3.5 w-3.5" />
+                  Dashboard
+                </Link>
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbLink asChild>
+                <Link to="/dashboard/merchant">Merchant</Link>
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbPage>API Integration</BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
 
         {/* Environment Switcher */}
         <Card className="border-primary/30">

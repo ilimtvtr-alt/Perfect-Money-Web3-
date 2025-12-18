@@ -20,7 +20,8 @@ import {
   Activity,
   CheckCircle2,
   Download,
-  CalendarIcon
+  CalendarIcon,
+  Home
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Input } from "@/components/ui/input";
@@ -34,6 +35,14 @@ import { useMerchantTransactions, TransactionFilters } from "@/hooks/useMerchant
 import { TransactionAnalyticsChart } from "@/components/merchant/TransactionAnalyticsChart";
 import { format, formatDistanceToNow } from "date-fns";
 import { cn } from "@/lib/utils";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
 
 const MerchantTransactions = () => {
   const [currentPage, setCurrentPage] = useState(1);
@@ -139,10 +148,28 @@ const MerchantTransactions = () => {
           <WalletCard showQuickFunctionsToggle={false} compact={true} />
         </div>
 
-        <Link to="/dashboard/merchant" className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors mb-6">
-          <ArrowLeft className="h-4 w-4" />
-          Back to Merchant
-        </Link>
+        <Breadcrumb className="mb-6">
+          <BreadcrumbList>
+            <BreadcrumbItem>
+              <BreadcrumbLink asChild>
+                <Link to="/dashboard" className="flex items-center gap-1">
+                  <Home className="h-3.5 w-3.5" />
+                  Dashboard
+                </Link>
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbLink asChild>
+                <Link to="/dashboard/merchant">Merchant</Link>
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbPage>Transactions</BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
 
         <div className="max-w-6xl mx-auto space-y-6">
           {/* Stats Cards */}

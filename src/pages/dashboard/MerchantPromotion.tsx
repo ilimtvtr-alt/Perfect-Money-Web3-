@@ -6,9 +6,17 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
-import { ArrowLeft, Megaphone, Plus, Clock, Percent, Zap, Calendar, Trash2, Edit } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { ArrowLeft, Megaphone, Plus, Clock, Percent, Zap, Calendar, Trash2, Edit, Home } from "lucide-react";
+import { useNavigate, Link } from "react-router-dom";
 import { toast } from "sonner";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
 
 const promotions = [
   { id: 1, name: "Weekend Flash Sale", discount: 20, type: "percentage", status: "active", endDate: "2024-12-15" },
@@ -38,9 +46,28 @@ const MerchantPromotion = () => {
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-4xl">
-      <Button variant="ghost" onClick={() => navigate("/dashboard/merchant")} className="mb-6">
-        <ArrowLeft className="h-4 w-4 mr-2" /> Back to Merchant Dashboard
-      </Button>
+      <Breadcrumb className="mb-6">
+        <BreadcrumbList>
+          <BreadcrumbItem>
+            <BreadcrumbLink asChild>
+              <Link to="/dashboard" className="flex items-center gap-1">
+                <Home className="h-3.5 w-3.5" />
+                Dashboard
+              </Link>
+            </BreadcrumbLink>
+          </BreadcrumbItem>
+          <BreadcrumbSeparator />
+          <BreadcrumbItem>
+            <BreadcrumbLink asChild>
+              <Link to="/dashboard/merchant">Merchant</Link>
+            </BreadcrumbLink>
+          </BreadcrumbItem>
+          <BreadcrumbSeparator />
+          <BreadcrumbItem>
+            <BreadcrumbPage>Promotion Tools</BreadcrumbPage>
+          </BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
 
       <div className="flex items-center gap-3 mb-8">
         <div className="p-3 rounded-xl bg-primary/10">

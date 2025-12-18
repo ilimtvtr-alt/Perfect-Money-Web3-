@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Activity, Clock, Zap, TrendingUp, TrendingDown, AlertTriangle, CheckCircle, BarChart3, LineChart, PieChart, Calendar, Download, RefreshCw, Radio, Shield } from "lucide-react";
+import { useNavigate, Link } from "react-router-dom";
+import { ArrowLeft, Activity, Clock, Zap, TrendingUp, TrendingDown, AlertTriangle, CheckCircle, BarChart3, LineChart, PieChart, Calendar, Download, RefreshCw, Radio, Shield, Home } from "lucide-react";
 import { RealtimeEventStream } from "@/components/webhook/RealtimeEventStream";
 import { SignatureVerifier } from "@/components/webhook/SignatureVerifier";
 import { EndpointHealthMonitor } from "@/components/webhook/EndpointHealthMonitor";
@@ -22,6 +22,14 @@ import {
   ChartTooltipContent,
 } from "@/components/ui/chart";
 import { LineChart as RechartsLineChart, Line, XAxis, YAxis, CartesianGrid, ResponsiveContainer, AreaChart, Area, BarChart, Bar, Tooltip, Legend, PieChart as RechartsPieChart, Pie, Cell } from "recharts";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
 
 // Generate mock historical data
 const generateHistoricalData = (days: number) => {
@@ -173,11 +181,36 @@ const WebhookAnalytics = () => {
       />
       
       <main className="container mx-auto px-4 py-6 space-y-6 flex-1">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <Button variant="ghost" onClick={() => navigate("/dashboard/merchant/api")}>
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Merchant API
-          </Button>
+        <Breadcrumb className="mb-4">
+          <BreadcrumbList>
+            <BreadcrumbItem>
+              <BreadcrumbLink asChild>
+                <Link to="/dashboard" className="flex items-center gap-1">
+                  <Home className="h-3.5 w-3.5" />
+                  Dashboard
+                </Link>
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbLink asChild>
+                <Link to="/dashboard/merchant">Merchant</Link>
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbLink asChild>
+                <Link to="/dashboard/merchant/api">API</Link>
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbPage>Webhook Analytics</BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
+        
+        <div className="flex flex-wrap items-center justify-end gap-4">
           
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={exportData}>
