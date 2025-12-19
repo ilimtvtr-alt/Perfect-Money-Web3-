@@ -56,7 +56,7 @@ contract PMVault is Ownable, ReentrancyGuard, Pausable {
     struct Plan {
         uint256 minStake;
         uint256 maxStake;
-        uint256 monthlyRate; // in basis points (500 = 5%)
+        uint256 dailyRate; // in basis points (40 = 0.4%)
         uint256 minPmHold;
         uint256 maxPoolSize;
         uint256 currentPoolSize;
@@ -86,7 +86,7 @@ contract PMVault is Ownable, ReentrancyGuard, Pausable {
     event Staked(address indexed user, uint256 planId, uint256 amount, address token, uint256 stakeIndex);
     event RewardsClaimed(address indexed user, uint256 stakeIndex, uint256 amount, uint256 tax);
     event CapitalWithdrawn(address indexed user, uint256 stakeIndex, uint256 amount);
-    event PlanCreated(uint256 planId, uint256 minStake, uint256 maxStake, uint256 monthlyRate, uint256 minPmHold, uint256 maxPoolSize);
+    event PlanCreated(uint256 planId, uint256 minStake, uint256 maxStake, uint256 dailyRate, uint256 minPmHold, uint256 maxPoolSize);
     event PlanUpdated(uint256 planId);
     
     constructor(address _pmToken, address _usdtToken, address _usdcToken) {
@@ -95,33 +95,33 @@ contract PMVault is Ownable, ReentrancyGuard, Pausable {
         usdcToken = IERC20(_usdcToken);
         feeCollector = msg.sender;
         
-        // Bronze: 10-1000 USDT, 5% monthly, 100k PM required, 300k max pool
-        _createPlan(10 * 1e18, 1000 * 1e18, 500, 100000 * 1e18, 300000 * 1e18);
+        // Bronze: 10-1000 USDT, 0.4% daily, 100k PM required, 300k max pool
+        _createPlan(10 * 1e18, 1000 * 1e18, 40, 100000 * 1e18, 300000 * 1e18);
         
-        // Silver: 1001-10000 USDT, 6% monthly, 300k PM required, 500k max pool
-        _createPlan(1001 * 1e18, 10000 * 1e18, 600, 300000 * 1e18, 500000 * 1e18);
+        // Silver: 1001-10000 USDT, 0.5% daily, 300k PM required, 500k max pool
+        _createPlan(1001 * 1e18, 10000 * 1e18, 50, 300000 * 1e18, 500000 * 1e18);
         
-        // Gold: 10001-25000 USDT, 8% monthly, 500k PM required, 1M max pool
-        _createPlan(10001 * 1e18, 25000 * 1e18, 800, 500000 * 1e18, 1000000 * 1e18);
+        // Gold: 10001-25000 USDT, 0.6% daily, 500k PM required, 1M max pool
+        _createPlan(10001 * 1e18, 25000 * 1e18, 60, 500000 * 1e18, 1000000 * 1e18);
     }
     
     function _createPlan(
         uint256 minStake,
         uint256 maxStake,
-        uint256 monthlyRate,
+        uint256 dailyRate,
         uint256 minPmHold,
         uint256 maxPoolSize
     ) internal {
         plans[planCount] = Plan({
             minStake: minStake,
             maxStake: maxStake,
-            monthlyRate: monthlyRate,
+            dailyRate: dailyRate,
             minPmHold: minPmHold,
             maxPoolSize: maxPoolSize,
             currentPoolSize: 0,
             isActive: true
         });
-        emit PlanCreated(planCount, minStake, maxStake, monthlyRate, minPmHold, maxPoolSize);
+        emit PlanCreated(planCount, minStake, maxStake, dailyRate, minPmHold, maxPoolSize);
         planCount++;
     }
     
@@ -162,12 +162,11 @@ contract PMVault is Ownable, ReentrancyGuard, Pausable {
         Plan storage plan = plans[s.planId];
         uint256 elapsed = block.timestamp - s.lastClaimTime;
         
-        // Daily rate = monthly rate / 30
-        // Rewards = amount * (monthlyRate/10000) * (elapsed/30 days)
-        uint256 dailyRate = plan.monthlyRate * 1e18 / 30 / 10000;
+        // Daily rate in basis points (40 = 0.4%)
+        // Rewards = amount * (dailyRate/10000) * (elapsed/1 day)
         uint256 daysElapsed = elapsed * 1e18 / 1 days;
         
-        return (s.amount * dailyRate * daysElapsed) / 1e36;
+        return (s.amount * plan.dailyRate * daysElapsed) / 10000 / 1e18;
     }
     
     function claimRewards(uint256 stakeIndex) external nonReentrant whenNotPaused {

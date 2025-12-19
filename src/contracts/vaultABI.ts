@@ -41,7 +41,7 @@ export const vaultABI = [
       { "indexed": false, "internalType": "uint256", "name": "planId", "type": "uint256" },
       { "indexed": false, "internalType": "uint256", "name": "minStake", "type": "uint256" },
       { "indexed": false, "internalType": "uint256", "name": "maxStake", "type": "uint256" },
-      { "indexed": false, "internalType": "uint256", "name": "monthlyRate", "type": "uint256" },
+      { "indexed": false, "internalType": "uint256", "name": "dailyRate", "type": "uint256" },
       { "indexed": false, "internalType": "uint256", "name": "minPmHold", "type": "uint256" },
       { "indexed": false, "internalType": "uint256", "name": "maxPoolSize", "type": "uint256" }
     ],
@@ -161,7 +161,7 @@ export const vaultABI = [
         "components": [
           { "internalType": "uint256", "name": "minStake", "type": "uint256" },
           { "internalType": "uint256", "name": "maxStake", "type": "uint256" },
-          { "internalType": "uint256", "name": "monthlyRate", "type": "uint256" },
+          { "internalType": "uint256", "name": "dailyRate", "type": "uint256" },
           { "internalType": "uint256", "name": "minPmHold", "type": "uint256" },
           { "internalType": "uint256", "name": "maxPoolSize", "type": "uint256" },
           { "internalType": "uint256", "name": "currentPoolSize", "type": "uint256" },
@@ -232,7 +232,7 @@ export const vaultABI = [
     "outputs": [
       { "internalType": "uint256", "name": "minStake", "type": "uint256" },
       { "internalType": "uint256", "name": "maxStake", "type": "uint256" },
-      { "internalType": "uint256", "name": "monthlyRate", "type": "uint256" },
+      { "internalType": "uint256", "name": "dailyRate", "type": "uint256" },
       { "internalType": "uint256", "name": "minPmHold", "type": "uint256" },
       { "internalType": "uint256", "name": "maxPoolSize", "type": "uint256" },
       { "internalType": "uint256", "name": "currentPoolSize", "type": "uint256" },
