@@ -71,6 +71,16 @@ export const vaultABI = [
     "anonymous": false,
     "inputs": [
       { "indexed": true, "internalType": "address", "name": "user", "type": "address" },
+      { "indexed": false, "internalType": "uint256", "name": "stakeIndex", "type": "uint256" },
+      { "indexed": false, "internalType": "uint256", "name": "amount", "type": "uint256" }
+    ],
+    "name": "RewardsCompounded",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      { "indexed": true, "internalType": "address", "name": "user", "type": "address" },
       { "indexed": false, "internalType": "uint256", "name": "planId", "type": "uint256" },
       { "indexed": false, "internalType": "uint256", "name": "amount", "type": "uint256" },
       { "indexed": false, "internalType": "address", "name": "token", "type": "address" },
@@ -121,6 +131,13 @@ export const vaultABI = [
   {
     "inputs": [{ "internalType": "uint256", "name": "stakeIndex", "type": "uint256" }],
     "name": "claimRewards",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [{ "internalType": "uint256", "name": "stakeIndex", "type": "uint256" }],
+    "name": "compoundRewards",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"
