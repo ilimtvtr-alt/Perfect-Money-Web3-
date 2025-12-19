@@ -11,10 +11,19 @@ import { HeroBanner } from "@/components/HeroBanner";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { Footer } from "@/components/Footer";
 import { WalletCard } from "@/components/WalletCard";
+import { Skeleton } from "@/components/ui/skeleton";
+import { 
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
 import { 
   ArrowLeft, Vault as VaultIcon, Lock, TrendingUp, Clock, 
   Coins, Loader2, CheckCircle, AlertTriangle, DollarSign, Sparkles,
-  BarChart3, History, Target, Settings, PieChart, Users, Trophy, AlertCircle, Gift
+  BarChart3, History, Target, Settings, PieChart, Users, Trophy, AlertCircle, Gift, Home
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -28,6 +37,41 @@ import { EarlyWithdrawalModal } from "@/components/vault/EarlyWithdrawal";
 import { StakingLeaderboard } from "@/components/vault/StakingLeaderboard";
 import usdtLogo from "@/assets/usdt-logo.png";
 import usdcLogo from "@/assets/usdc-logo.png";
+
+// Vault Skeleton Components
+const PlanCardSkeleton = () => (
+  <Card className="p-6">
+    <div className="flex items-center gap-4 mb-4">
+      <Skeleton className="h-12 w-12 rounded-lg" />
+      <div className="space-y-2">
+        <Skeleton className="h-5 w-24" />
+        <Skeleton className="h-4 w-32" />
+      </div>
+    </div>
+    <div className="space-y-3">
+      <Skeleton className="h-4 w-full" />
+      <Skeleton className="h-4 w-3/4" />
+      <Skeleton className="h-10 w-full" />
+    </div>
+  </Card>
+);
+
+const StakeCardSkeleton = () => (
+  <Card className="p-6">
+    <div className="flex justify-between items-start mb-4">
+      <div className="space-y-2">
+        <Skeleton className="h-5 w-32" />
+        <Skeleton className="h-4 w-24" />
+      </div>
+      <Skeleton className="h-6 w-16 rounded-full" />
+    </div>
+    <div className="space-y-3">
+      <Skeleton className="h-4 w-full" />
+      <Skeleton className="h-4 w-2/3" />
+      <Skeleton className="h-10 w-full" />
+    </div>
+  </Card>
+);
 
 interface StakingPlan {
   id: number;
@@ -634,11 +678,25 @@ const Vault = () => {
           <WalletCard showQuickFunctionsToggle={false} compact={true} />
         </div>
 
-        <div className="flex items-center justify-between mb-6">
-          <Link to="/dashboard" className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors text-sm">
-            <ArrowLeft className="h-4 w-4" />
-            Back to Dashboard
-          </Link>
+        {/* Breadcrumb Navigation */}
+        <Breadcrumb className="mb-6">
+          <BreadcrumbList>
+            <BreadcrumbItem>
+              <BreadcrumbLink asChild>
+                <Link to="/dashboard" className="flex items-center gap-1">
+                  <Home className="h-4 w-4" />
+                  Dashboard
+                </Link>
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbPage>Vault</BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
+
+        <div className="flex items-center justify-end mb-6">
           {isOwner && (
             <Link to="/dashboard/vault/admin">
               <Button variant="outline" size="sm" className="gap-2">
