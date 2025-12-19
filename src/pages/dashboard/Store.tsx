@@ -12,6 +12,15 @@ import { HeroBanner } from "@/components/HeroBanner";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { Footer } from "@/components/Footer";
 import { WalletCard } from "@/components/WalletCard";
+import { Skeleton } from "@/components/ui/skeleton";
+import { 
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
 import { 
   ArrowLeft, 
   Store, 
@@ -39,7 +48,8 @@ import {
   Clock,
   History,
   ExternalLink,
-  Coins
+  Coins,
+  Home
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -51,6 +61,21 @@ import { PMTokenABI } from "@/contracts/abis";
 import { PMStoreABI } from "@/contracts/storeABI";
 import { useOrderHistory } from "@/hooks/useOrderHistory";
 import { ProductReviewsModal } from "@/components/store/ProductReviewsModal";
+
+// Product Card Skeleton Component
+const ProductCardSkeleton = () => (
+  <Card className="overflow-hidden">
+    <Skeleton className="aspect-square" />
+    <div className="p-4 space-y-3">
+      <Skeleton className="h-4 w-3/4" />
+      <Skeleton className="h-4 w-1/2" />
+      <div className="flex justify-between items-center">
+        <Skeleton className="h-6 w-20" />
+        <Skeleton className="h-8 w-24" />
+      </div>
+    </div>
+  </Card>
+);
 
 interface Product {
   id: number;
@@ -500,11 +525,25 @@ const StorePage = () => {
           <WalletCard showQuickFunctionsToggle={false} compact={true} />
         </div>
 
+        {/* Breadcrumb Navigation */}
+        <Breadcrumb className="mb-6">
+          <BreadcrumbList>
+            <BreadcrumbItem>
+              <BreadcrumbLink asChild>
+                <Link to="/dashboard" className="flex items-center gap-1">
+                  <Home className="h-4 w-4" />
+                  Dashboard
+                </Link>
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbPage>Store</BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
+
         <div className="flex items-center justify-between mb-6">
-          <Link to="/dashboard" className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors text-sm">
-            <ArrowLeft className="h-4 w-4" />
-            Back to Dashboard
-          </Link>
           <div className="flex items-center gap-2">
             <Link to="/dashboard/store/admin">
               <Button variant="outline" size="sm">

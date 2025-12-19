@@ -14,7 +14,15 @@ import { Footer } from "@/components/Footer";
 import { WalletCard } from "@/components/WalletCard";
 import { Badge } from "@/components/ui/badge";
 import { NFTActivityFeed } from "@/components/NFTActivityFeed";
-import { ArrowLeft, ShoppingCart, TrendingUp, ChevronLeft, ChevronRight, Gavel, Eye, Timer, User, Sparkles, Heart, Settings, Filter, X } from "lucide-react";
+import { 
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
+import { ArrowLeft, ShoppingCart, TrendingUp, ChevronLeft, ChevronRight, Gavel, Eye, Timer, User, Sparkles, Heart, Settings, Filter, X, Home } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { NFTImage } from "@/components/NFTImage";
@@ -199,12 +207,26 @@ const MarketplacePage = () => {
           <WalletCard showQuickFunctionsToggle={false} compact={true} />
         </div>
 
+        {/* Breadcrumb Navigation */}
+        <Breadcrumb className="mb-6">
+          <BreadcrumbList>
+            <BreadcrumbItem>
+              <BreadcrumbLink asChild>
+                <Link to="/dashboard" className="flex items-center gap-1">
+                  <Home className="h-4 w-4" />
+                  Dashboard
+                </Link>
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbPage>NFT Marketplace</BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
+
         <div className="flex flex-col gap-4 mb-6">
-          <div className="flex items-center justify-between">
-            <Link to="/dashboard" className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors text-sm">
-              <ArrowLeft className="h-4 w-4" />
-              Back to Dashboard
-            </Link>
+          <div className="flex items-center justify-end">
             <div className="flex items-center gap-2">
               {isAdmin && (
                 <Button variant="outline" onClick={() => navigate("/dashboard/marketplace/admin")}>
