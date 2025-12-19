@@ -85,6 +85,7 @@ contract PMVault is Ownable, ReentrancyGuard, Pausable {
     
     event Staked(address indexed user, uint256 planId, uint256 amount, address token, uint256 stakeIndex);
     event RewardsClaimed(address indexed user, uint256 stakeIndex, uint256 amount, uint256 tax);
+    event RewardsCompounded(address indexed user, uint256 stakeIndex, uint256 amount);
     event CapitalWithdrawn(address indexed user, uint256 stakeIndex, uint256 amount);
     event PlanCreated(uint256 planId, uint256 minStake, uint256 maxStake, uint256 dailyRate, uint256 minPmHold, uint256 maxPoolSize);
     event PlanUpdated(uint256 planId);
@@ -191,6 +192,33 @@ contract PMVault is Ownable, ReentrancyGuard, Pausable {
         }
         
         emit RewardsClaimed(msg.sender, stakeIndex, netAmount, tax);
+    }
+    
+    function compoundRewards(uint256 stakeIndex) external nonReentrant whenNotPaused {
+        require(stakeIndex < userStakes[msg.sender].length, "Invalid stake");
+        Stake storage s = userStakes[msg.sender][stakeIndex];
+        require(s.isActive, "Stake inactive");
+        
+        uint256 pending = calculatePendingRewards(msg.sender, stakeIndex);
+        require(pending >= MIN_CLAIM, "Below minimum compound");
+        
+        Plan storage plan = plans[s.planId];
+        uint256 newAmount = s.amount + pending;
+        require(newAmount <= plan.maxStake, "Exceeds max stake");
+        require(plan.currentPoolSize + pending <= plan.maxPoolSize, "Pool full");
+        
+        // Add rewards to stake amount
+        s.amount = newAmount;
+        s.claimedRewards += pending;
+        s.lastClaimTime = block.timestamp;
+        
+        // Update pool stats
+        plan.currentPoolSize += pending;
+        totalStaked[msg.sender] += pending;
+        totalStakedGlobal += pending;
+        totalRewardsDistributed += pending;
+        
+        emit RewardsCompounded(msg.sender, stakeIndex, pending);
     }
     
     function withdrawCapital(uint256 stakeIndex) external nonReentrant whenNotPaused {

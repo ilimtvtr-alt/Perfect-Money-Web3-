@@ -23,7 +23,7 @@ import {
 import { 
   ArrowLeft, Vault as VaultIcon, Lock, TrendingUp, Clock, 
   Coins, Loader2, CheckCircle, AlertTriangle, DollarSign, Sparkles,
-  BarChart3, History, Target, Settings, PieChart, Users, Trophy, AlertCircle, Gift, Home
+  BarChart3, History, Target, Settings, PieChart, Users, Trophy, AlertCircle, Gift, Home, RefreshCw
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -167,7 +167,9 @@ const Vault = () => {
   const [isStaking, setIsStaking] = useState(false);
   const [isApproving, setIsApproving] = useState(false);
   const [isClaiming, setIsClaiming] = useState(false);
+  const [isCompounding, setIsCompounding] = useState(false);
   const [claimingIndex, setClaimingIndex] = useState<number | null>(null);
+  const [compoundingIndex, setCompoundingIndex] = useState<number | null>(null);
   const [currentTime, setCurrentTime] = useState(Date.now());
   const [stakeHistory, setStakeHistory] = useState<StakeHistoryItem[]>([]);
   const [activeTab, setActiveTab] = useState("stake");
@@ -556,6 +558,53 @@ const Vault = () => {
     } finally {
       setIsClaiming(false);
       setClaimingIndex(null);
+    }
+  };
+
+  const handleCompoundRewards = async (stakeIndex: number) => {
+    const stake = userStakes[stakeIndex];
+    const pendingProfit = calculatePendingProfit(stake);
+    const plan = stakingPlans.find(p => p.id === stake.planId);
+    
+    if (pendingProfit < 10) {
+      toast.error("Minimum compound amount is 10 USDT/USDC");
+      return;
+    }
+
+    if (plan && (stake.amount + pendingProfit) > plan.maxAmount) {
+      toast.error(`Compounding would exceed max stake of $${plan.maxAmount}`);
+      return;
+    }
+
+    setIsCompounding(true);
+    setCompoundingIndex(stakeIndex);
+    
+    try {
+      const hash = await writeContractAsync({
+        address: VAULT_ADDRESS,
+        abi: vaultABI,
+        functionName: "compoundRewards",
+        args: [BigInt(stakeIndex)],
+      } as any);
+      setTxHash(hash);
+      
+      setStakeHistory([
+        {
+          date: new Date().toLocaleString(),
+          action: "stake",
+          amount: pendingProfit,
+          token: stake.token,
+          plan: plan?.name || "",
+        },
+        ...stakeHistory,
+      ]);
+      toast.success(`Compounding $${pendingProfit.toFixed(2)} into your ${plan?.name} stake...`);
+    } catch (error: any) {
+      console.error("Compound error:", error);
+      toast.error(error?.shortMessage || "Compound failed. Please try again.");
+    } finally {
+      setIsCompounding(false);
+      setCompoundingIndex(null);
     }
   };
 
@@ -1028,25 +1077,39 @@ const Vault = () => {
                             </div>
                           </div>
 
-                          <div className="flex gap-3 mt-4">
+                          <div className="flex flex-wrap gap-3 mt-4">
                             <Button
                               size="sm"
                               onClick={() => handleClaimRewards(stakeIndex)}
                               disabled={pendingProfit < 10 || (isClaiming && claimingIndex === stakeIndex)}
-                              className="flex-1 gap-2"
+                              className="flex-1 min-w-[140px] gap-2"
                             >
                               {isClaiming && claimingIndex === stakeIndex ? (
                                 <Loader2 className="h-4 w-4 animate-spin" />
                               ) : (
                                 <Gift className="h-4 w-4" />
                               )}
-                              {pendingProfit < 10 ? `Min $10 to claim` : `Claim Earnings $${(pendingProfit * 0.95).toFixed(2)}`}
+                              {pendingProfit < 10 ? `Min $10` : `Claim $${(pendingProfit * 0.95).toFixed(2)}`}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => handleCompoundRewards(stakeIndex)}
+                              disabled={pendingProfit < 10 || (isCompounding && compoundingIndex === stakeIndex) || (plan && (stake.amount + pendingProfit) > plan.maxAmount)}
+                              className="flex-1 min-w-[140px] gap-2 bg-gradient-to-r from-primary/20 to-primary/10 hover:from-primary/30 hover:to-primary/20 border border-primary/30"
+                            >
+                              {isCompounding && compoundingIndex === stakeIndex ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <RefreshCw className="h-4 w-4" />
+                              )}
+                              {pendingProfit < 10 ? `Min $10` : `Compound $${pendingProfit.toFixed(2)}`}
                             </Button>
                             {isUnlocked ? (
                               <Button 
                                 size="sm" 
                                 variant="outline" 
-                                className="flex-1"
+                                className="flex-1 min-w-[140px]"
                                 onClick={() => handleWithdrawCapital(stakeIndex)}
                               >
                                 Withdraw Capital
@@ -1055,11 +1118,11 @@ const Vault = () => {
                               <Button 
                                 size="sm" 
                                 variant="destructive" 
-                                className="flex-1"
+                                className="flex-1 min-w-[140px]"
                                 onClick={() => handleEarlyWithdrawal(stakeIndex)}
                               >
                                 <AlertCircle className="h-3 w-3 mr-1" />
-                                Emergency Exit (20% fee)
+                                Emergency Exit
                               </Button>
                             )}
                           </div>
