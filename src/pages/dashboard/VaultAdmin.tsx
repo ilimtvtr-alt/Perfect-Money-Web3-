@@ -211,7 +211,7 @@ const VaultAdmin = () => {
     return {
       minStake: plan.minStake ? formatEther(plan.minStake) : "0",
       maxStake: plan.maxStake ? formatEther(plan.maxStake) : "0",
-      monthlyRate: plan.monthlyRate ? (Number(plan.monthlyRate) / 100).toFixed(1) : "0",
+      dailyRate: plan.dailyRate ? (Number(plan.dailyRate) / 100).toFixed(2) : "0",
       minPmHold: plan.minPmHold ? formatEther(plan.minPmHold) : "0",
       maxPoolSize: plan.maxPoolSize ? formatEther(plan.maxPoolSize) : "0",
       currentPoolSize: plan.currentPoolSize ? formatEther(plan.currentPoolSize) : "0",
@@ -356,8 +356,8 @@ const VaultAdmin = () => {
                       <p className="font-semibold">${parseFloat(plan.data?.minStake || "0").toLocaleString()} - ${parseFloat(plan.data?.maxStake || "0").toLocaleString()}</p>
                     </div>
                     <div className="p-3 bg-muted/30 rounded-lg">
-                      <p className="text-xs text-muted-foreground">Monthly Rate</p>
-                      <p className="font-semibold text-green-500">{plan.data?.monthlyRate}%</p>
+                      <p className="text-xs text-muted-foreground">Daily Rate</p>
+                      <p className="font-semibold text-green-500">{plan.data?.dailyRate}%</p>
                     </div>
                     <div className="p-3 bg-muted/30 rounded-lg">
                       <p className="text-xs text-muted-foreground">Min PM Hold</p>

@@ -79,7 +79,7 @@ interface StakingPlan {
   tier: "bronze" | "silver" | "gold";
   minAmount: number;
   maxAmount: number;
-  monthlyRate: number;
+  dailyRate: number;
   lockPeriod: number;
   minPmHold: number;
   maxPoolSize: number;
@@ -117,7 +117,7 @@ const DEFAULT_STAKING_PLANS: Omit<StakingPlan, 'currentPoolSize' | 'isActive'>[]
     tier: "bronze",
     minAmount: 10,
     maxAmount: 1000,
-    monthlyRate: 5,
+    dailyRate: 0.4,
     lockPeriod: 90,
     minPmHold: 100000,
     maxPoolSize: 300000,
@@ -131,7 +131,7 @@ const DEFAULT_STAKING_PLANS: Omit<StakingPlan, 'currentPoolSize' | 'isActive'>[]
     tier: "silver",
     minAmount: 1001,
     maxAmount: 10000,
-    monthlyRate: 6,
+    dailyRate: 0.5,
     lockPeriod: 90,
     minPmHold: 300000,
     maxPoolSize: 500000,
@@ -145,7 +145,7 @@ const DEFAULT_STAKING_PLANS: Omit<StakingPlan, 'currentPoolSize' | 'isActive'>[]
     tier: "gold",
     minAmount: 10001,
     maxAmount: 25000,
-    monthlyRate: 8,
+    dailyRate: 0.6,
     lockPeriod: 90,
     minPmHold: 500000,
     maxPoolSize: 1000000,
@@ -287,7 +287,7 @@ const Vault = () => {
           ...defaultPlan,
           minAmount: Number(formatUnits(planData.minStake, 18)),
           maxAmount: Number(formatUnits(planData.maxStake, 18)),
-          monthlyRate: Number(planData.monthlyRate),
+          dailyRate: Number(planData.dailyRate) / 100, // Convert basis points to percentage (40 -> 0.4)
           minPmHold: Number(formatUnits(planData.minPmHold, 18)),
           maxPoolSize: Number(formatUnits(planData.maxPoolSize, 18)),
           currentPoolSize: Number(formatUnits(planData.currentPoolSize, 18)),
@@ -354,10 +354,10 @@ const Vault = () => {
 
     const now = currentTime / 1000;
     const elapsed = now - stake.startTime;
-    const dailyRate = plan.monthlyRate / 30 / 100;
+    const dailyRateDecimal = plan.dailyRate / 100; // Convert 0.4 to 0.004
     const daysElapsed = elapsed / (24 * 60 * 60);
     
-    return Math.max(0, (stake.amount * dailyRate * daysElapsed) - stake.claimedRewards);
+    return Math.max(0, (stake.amount * dailyRateDecimal * daysElapsed) - stake.claimedRewards);
   }, [currentTime, stakingPlans]);
 
   // Analytics calculations
@@ -367,10 +367,10 @@ const Vault = () => {
     const totalClaimed = userStakes.reduce((sum, s) => sum + s.claimedRewards, 0);
     const totalPending = activeStakes.reduce((sum, s) => sum + calculatePendingProfit(s), 0);
     
-    // Calculate projected earnings
+    // Calculate projected earnings (daily rate * 30 days)
     const projectedMonthly = activeStakes.reduce((sum, s) => {
       const plan = stakingPlans.find(p => p.id === s.planId);
-      return sum + (s.amount * (plan?.monthlyRate || 0) / 100);
+      return sum + (s.amount * ((plan?.dailyRate || 0) / 100) * 30);
     }, 0);
 
     const projectedYearly = projectedMonthly * 12;
@@ -392,7 +392,7 @@ const Vault = () => {
         if (!plan) return sum;
         const stakeStart = stake.startTime * 1000;
         if (date.getTime() < stakeStart) return sum;
-        return sum + (stake.amount * plan.monthlyRate / 100 / 30);
+        return sum + (stake.amount * plan.dailyRate / 100);
       }, 0);
       
       chartData.push({
@@ -425,8 +425,8 @@ const Vault = () => {
     return pmBalance >= plan.minPmHold;
   };
 
-  const getDailyProfit = (amount: number, monthlyRate: number) => {
-    return (amount * (monthlyRate / 100)) / 30;
+  const getDailyProfit = (amount: number, dailyRate: number) => {
+    return amount * (dailyRate / 100);
   };
 
   const handleApproveToken = async () => {
@@ -810,8 +810,8 @@ const Vault = () => {
 
                         <div className="space-y-3">
                           <div className="flex justify-between">
-                            <span className="text-muted-foreground text-sm">Monthly Rate</span>
-                            <span className="font-bold text-lg text-green-500">{plan.monthlyRate}%</span>
+                            <span className="text-muted-foreground text-sm">Daily Rate</span>
+                            <span className="font-bold text-lg text-green-500">{plan.dailyRate}%</span>
                           </div>
                           
                           <div className="flex justify-between">
@@ -932,19 +932,19 @@ const Vault = () => {
                           <div className="flex justify-between">
                             <span className="text-muted-foreground">Daily Profit</span>
                             <span className="font-semibold text-green-500">
-                              +${getDailyProfit(parseFloat(stakeAmount), selectedPlan.monthlyRate).toFixed(4)}
+                              +${getDailyProfit(parseFloat(stakeAmount), selectedPlan.dailyRate).toFixed(4)}
                             </span>
                           </div>
                           <div className="flex justify-between">
-                            <span className="text-muted-foreground">Monthly Profit</span>
+                            <span className="text-muted-foreground">Monthly Profit (30 days)</span>
                             <span className="font-semibold text-green-500">
-                              +${(parseFloat(stakeAmount) * selectedPlan.monthlyRate / 100).toFixed(2)}
+                              +${(getDailyProfit(parseFloat(stakeAmount), selectedPlan.dailyRate) * 30).toFixed(2)}
                             </span>
                           </div>
                           <div className="flex justify-between">
                             <span className="text-muted-foreground">Total ({selectedPlan.lockPeriod} days)</span>
                             <span className="font-bold text-green-500">
-                              +${(getDailyProfit(parseFloat(stakeAmount), selectedPlan.monthlyRate) * selectedPlan.lockPeriod).toFixed(2)}
+                              +${(getDailyProfit(parseFloat(stakeAmount), selectedPlan.dailyRate) * selectedPlan.lockPeriod).toFixed(2)}
                             </span>
                           </div>
                         </>
