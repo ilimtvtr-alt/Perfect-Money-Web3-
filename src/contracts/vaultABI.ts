@@ -15,6 +15,26 @@ export const vaultABI = [
       { "indexed": false, "internalType": "uint256", "name": "stakeIndex", "type": "uint256" },
       { "indexed": false, "internalType": "uint256", "name": "amount", "type": "uint256" }
     ],
+    "name": "AutoCompoundExecuted",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      { "indexed": true, "internalType": "address", "name": "user", "type": "address" },
+      { "indexed": false, "internalType": "uint256", "name": "stakeIndex", "type": "uint256" },
+      { "indexed": false, "internalType": "bool", "name": "enabled", "type": "bool" }
+    ],
+    "name": "AutoCompoundToggled",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      { "indexed": true, "internalType": "address", "name": "user", "type": "address" },
+      { "indexed": false, "internalType": "uint256", "name": "stakeIndex", "type": "uint256" },
+      { "indexed": false, "internalType": "uint256", "name": "amount", "type": "uint256" }
+    ],
     "name": "CapitalWithdrawn",
     "type": "event"
   },
@@ -99,6 +119,13 @@ export const vaultABI = [
   },
   {
     "inputs": [],
+    "name": "AUTO_COMPOUND_THRESHOLD",
+    "outputs": [{ "internalType": "uint256", "name": "", "type": "uint256" }],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
     "name": "LOCK_PERIOD",
     "outputs": [{ "internalType": "uint256", "name": "", "type": "uint256" }],
     "stateMutability": "view",
@@ -129,6 +156,17 @@ export const vaultABI = [
     "type": "function"
   },
   {
+    "inputs": [
+      { "internalType": "address", "name": "user", "type": "address" },
+      { "internalType": "uint256", "name": "stakeIndex", "type": "uint256" },
+      { "internalType": "uint256", "name": "daysForward", "type": "uint256" }
+    ],
+    "name": "calculateProjectedGrowth",
+    "outputs": [{ "internalType": "uint256", "name": "", "type": "uint256" }],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
     "inputs": [{ "internalType": "uint256", "name": "stakeIndex", "type": "uint256" }],
     "name": "claimRewards",
     "outputs": [],
@@ -138,6 +176,16 @@ export const vaultABI = [
   {
     "inputs": [{ "internalType": "uint256", "name": "stakeIndex", "type": "uint256" }],
     "name": "compoundRewards",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      { "internalType": "address", "name": "user", "type": "address" },
+      { "internalType": "uint256", "name": "stakeIndex", "type": "uint256" }
+    ],
+    "name": "executeAutoCompound",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"
@@ -161,11 +209,19 @@ export const vaultABI = [
   },
   {
     "inputs": [],
+    "name": "getAutoCompoundThreshold",
+    "outputs": [{ "internalType": "uint256", "name": "", "type": "uint256" }],
+    "stateMutability": "pure",
+    "type": "function"
+  },
+  {
+    "inputs": [],
     "name": "getGlobalStats",
     "outputs": [
       { "internalType": "uint256", "name": "_totalStaked", "type": "uint256" },
       { "internalType": "uint256", "name": "_totalRewards", "type": "uint256" },
-      { "internalType": "uint256", "name": "_planCount", "type": "uint256" }
+      { "internalType": "uint256", "name": "_planCount", "type": "uint256" },
+      { "internalType": "uint256", "name": "_totalCompounded", "type": "uint256" }
     ],
     "stateMutability": "view",
     "type": "function"
@@ -205,12 +261,24 @@ export const vaultABI = [
           { "internalType": "uint256", "name": "endTime", "type": "uint256" },
           { "internalType": "uint256", "name": "claimedRewards", "type": "uint256" },
           { "internalType": "uint256", "name": "lastClaimTime", "type": "uint256" },
+          { "internalType": "uint256", "name": "totalCompounded", "type": "uint256" },
+          { "internalType": "bool", "name": "autoCompound", "type": "bool" },
           { "internalType": "bool", "name": "isActive", "type": "bool" }
         ],
         "internalType": "struct PMVault.Stake[]",
         "name": "",
         "type": "tuple[]"
       }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [{ "internalType": "address", "name": "user", "type": "address" }],
+    "name": "getUserStats",
+    "outputs": [
+      { "internalType": "uint256", "name": "_totalCompounded", "type": "uint256" },
+      { "internalType": "uint256", "name": "_compoundCount", "type": "uint256" }
     ],
     "stateMutability": "view",
     "type": "function"
@@ -284,6 +352,13 @@ export const vaultABI = [
     "type": "function"
   },
   {
+    "inputs": [{ "internalType": "uint256", "name": "stakeIndex", "type": "uint256" }],
+    "name": "toggleAutoCompound",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
     "inputs": [{ "internalType": "address", "name": "", "type": "address" }],
     "name": "totalStaked",
     "outputs": [{ "internalType": "uint256", "name": "", "type": "uint256" }],
@@ -300,6 +375,13 @@ export const vaultABI = [
   {
     "inputs": [],
     "name": "totalRewardsDistributed",
+    "outputs": [{ "internalType": "uint256", "name": "", "type": "uint256" }],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "totalCompoundedGlobal",
     "outputs": [{ "internalType": "uint256", "name": "", "type": "uint256" }],
     "stateMutability": "view",
     "type": "function"
@@ -356,7 +438,21 @@ export const vaultABI = [
       { "internalType": "uint256", "name": "endTime", "type": "uint256" },
       { "internalType": "uint256", "name": "claimedRewards", "type": "uint256" },
       { "internalType": "uint256", "name": "lastClaimTime", "type": "uint256" },
+      { "internalType": "uint256", "name": "totalCompounded", "type": "uint256" },
+      { "internalType": "bool", "name": "autoCompound", "type": "bool" },
       { "internalType": "bool", "name": "isActive", "type": "bool" }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      { "internalType": "address", "name": "", "type": "address" }
+    ],
+    "name": "userStats",
+    "outputs": [
+      { "internalType": "uint256", "name": "totalCompounded", "type": "uint256" },
+      { "internalType": "uint256", "name": "compoundCount", "type": "uint256" }
     ],
     "stateMutability": "view",
     "type": "function"
