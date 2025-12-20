@@ -23,7 +23,7 @@ import {
 import { 
   ArrowLeft, Vault as VaultIcon, Lock, TrendingUp, Clock, 
   Coins, Loader2, CheckCircle, AlertTriangle, DollarSign, Sparkles,
-  BarChart3, History, Target, Settings, PieChart, Users, Trophy, AlertCircle, Gift, Home, RefreshCw
+  BarChart3, History, Target, Settings, PieChart, Users, Trophy, AlertCircle, Gift, Home, RefreshCw, ToggleLeft, ToggleRight, Zap
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -99,6 +99,8 @@ interface UserStake {
   endTime: number;
   claimedRewards: number;
   lastClaimTime: number;
+  totalCompounded: number;
+  autoCompound: boolean;
   isActive: boolean;
 }
 
@@ -168,6 +170,8 @@ const Vault = () => {
   const [isApproving, setIsApproving] = useState(false);
   const [isClaiming, setIsClaiming] = useState(false);
   const [isCompounding, setIsCompounding] = useState(false);
+  const [isTogglingAutoCompound, setIsTogglingAutoCompound] = useState(false);
+  const [togglingIndex, setTogglingIndex] = useState<number | null>(null);
   const [claimingIndex, setClaimingIndex] = useState<number | null>(null);
   const [compoundingIndex, setCompoundingIndex] = useState<number | null>(null);
   const [currentTime, setCurrentTime] = useState(Date.now());
@@ -256,6 +260,15 @@ const Vault = () => {
     chainId: 56,
   });
 
+  // Read user stats (compound statistics)
+  const { data: userStatsData, refetch: refetchUserStats } = useReadContract({
+    address: VAULT_ADDRESS,
+    abi: vaultABI,
+    functionName: "getUserStats",
+    args: address ? [address] : undefined,
+    chainId: 56,
+  });
+
   // Read USDT allowance
   const { data: usdtAllowance, refetch: refetchUsdtAllowance } = useReadContract({
     address: USDT_ADDRESS,
@@ -320,9 +333,20 @@ const Vault = () => {
       endTime: Number(stake.endTime),
       claimedRewards: Number(formatUnits(stake.claimedRewards, 18)),
       lastClaimTime: Number(stake.lastClaimTime),
+      totalCompounded: Number(formatUnits(stake.totalCompounded || BigInt(0), 18)),
+      autoCompound: stake.autoCompound || false,
       isActive: stake.isActive,
     }));
   }, [userStakesData]);
+
+  // Parse user compound stats
+  const userCompoundStats = useMemo(() => {
+    if (!userStatsData) return { totalCompounded: 0, compoundCount: 0 };
+    return {
+      totalCompounded: Number(formatUnits((userStatsData as any)[0] || BigInt(0), 18)),
+      compoundCount: Number((userStatsData as any)[1] || 0),
+    };
+  }, [userStatsData]);
 
   // Set default selected plan
   useEffect(() => {
@@ -343,11 +367,12 @@ const Vault = () => {
   useEffect(() => {
     if (isWriteSuccess) {
       refetchUserStakes();
+      refetchUserStats();
       refetchGlobalStats();
       refetchUsdtAllowance();
       refetchUsdcAllowance();
     }
-  }, [isWriteSuccess, refetchUserStakes, refetchGlobalStats, refetchUsdtAllowance, refetchUsdcAllowance]);
+  }, [isWriteSuccess, refetchUserStakes, refetchUserStats, refetchGlobalStats, refetchUsdtAllowance, refetchUsdcAllowance]);
 
   // Calculate pending profit in real-time
   const calculatePendingProfit = useCallback((stake: UserStake) => {
@@ -605,6 +630,31 @@ const Vault = () => {
     } finally {
       setIsCompounding(false);
       setCompoundingIndex(null);
+    }
+  };
+
+  const handleToggleAutoCompound = async (stakeIndex: number) => {
+    setIsTogglingAutoCompound(true);
+    setTogglingIndex(stakeIndex);
+    
+    try {
+      const hash = await writeContractAsync({
+        address: VAULT_ADDRESS,
+        abi: vaultABI,
+        functionName: "toggleAutoCompound",
+        args: [BigInt(stakeIndex)],
+      } as any);
+      setTxHash(hash);
+      
+      const stake = userStakes[stakeIndex];
+      const newState = !stake.autoCompound;
+      toast.success(`Auto-compound ${newState ? 'enabled' : 'disabled'} for stake #${stakeIndex + 1}`);
+    } catch (error: any) {
+      console.error("Toggle auto-compound error:", error);
+      toast.error(error?.shortMessage || "Failed to toggle auto-compound");
+    } finally {
+      setIsTogglingAutoCompound(false);
+      setTogglingIndex(null);
     }
   };
 
@@ -1018,6 +1068,38 @@ const Vault = () => {
                 </Card>
               )}
 
+              {/* Compound Statistics Card */}
+              {userCompoundStats.compoundCount > 0 && (
+                <Card className="p-6 bg-gradient-to-br from-cyan-500/10 to-blue-600/10 border-cyan-500/30">
+                  <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+                    <Zap className="h-5 w-5 text-cyan-500" />
+                    Your Compound Statistics
+                  </h3>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div className="text-center p-3 rounded-lg bg-background/50">
+                      <p className="text-2xl font-bold text-cyan-500">${userCompoundStats.totalCompounded.toFixed(2)}</p>
+                      <p className="text-xs text-muted-foreground">Total Compounded</p>
+                    </div>
+                    <div className="text-center p-3 rounded-lg bg-background/50">
+                      <p className="text-2xl font-bold text-green-500">{userCompoundStats.compoundCount}</p>
+                      <p className="text-xs text-muted-foreground">Times Compounded</p>
+                    </div>
+                    <div className="text-center p-3 rounded-lg bg-background/50">
+                      <p className="text-2xl font-bold text-purple-500">
+                        ${(userCompoundStats.totalCompounded * 0.005 * 30).toFixed(2)}
+                      </p>
+                      <p className="text-xs text-muted-foreground">Est. Monthly Growth</p>
+                    </div>
+                    <div className="text-center p-3 rounded-lg bg-background/50">
+                      <p className="text-2xl font-bold text-yellow-500">
+                        ${(userCompoundStats.totalCompounded * 0.005 * 365).toFixed(2)}
+                      </p>
+                      <p className="text-xs text-muted-foreground">Est. Yearly Growth</p>
+                    </div>
+                  </div>
+                </Card>
+              )}
+
               {/* Active Stakes */}
               {userStakes.filter(s => s.isActive).length > 0 && (
                 <Card className="p-6">
@@ -1076,6 +1158,37 @@ const Vault = () => {
                               </p>
                             </div>
                           </div>
+
+                          {/* Auto-Compound Toggle */}
+                          <div className="flex items-center justify-between mt-3 p-2 rounded-lg bg-muted/20 border border-border/50">
+                            <div className="flex items-center gap-2">
+                              <Zap className="h-4 w-4 text-cyan-500" />
+                              <span className="text-sm">Auto-Compound (≥$10)</span>
+                            </div>
+                            <Button
+                              size="sm"
+                              variant={stake.autoCompound ? "default" : "outline"}
+                              onClick={() => handleToggleAutoCompound(stakeIndex)}
+                              disabled={isTogglingAutoCompound && togglingIndex === stakeIndex}
+                              className={`gap-1 ${stake.autoCompound ? 'bg-cyan-500 hover:bg-cyan-600' : ''}`}
+                            >
+                              {isTogglingAutoCompound && togglingIndex === stakeIndex ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : stake.autoCompound ? (
+                                <ToggleRight className="h-4 w-4" />
+                              ) : (
+                                <ToggleLeft className="h-4 w-4" />
+                              )}
+                              {stake.autoCompound ? 'ON' : 'OFF'}
+                            </Button>
+                          </div>
+
+                          {stake.totalCompounded > 0 && (
+                            <div className="mt-2 text-xs text-muted-foreground flex items-center gap-1">
+                              <RefreshCw className="h-3 w-3 text-cyan-500" />
+                              Total compounded: ${stake.totalCompounded.toFixed(2)}
+                            </div>
+                          )}
 
                           <div className="flex flex-wrap gap-3 mt-4">
                             <Button

@@ -71,21 +71,34 @@ contract PMVault is Ownable, ReentrancyGuard, Pausable {
         uint256 endTime;
         uint256 claimedRewards;
         uint256 lastClaimTime;
+        uint256 totalCompounded;
+        bool autoCompound;
         bool isActive;
+    }
+    
+    struct UserStats {
+        uint256 totalCompounded;
+        uint256 compoundCount;
     }
     
     mapping(uint256 => Plan) public plans;
     mapping(address => Stake[]) public userStakes;
     mapping(address => uint256) public totalStaked;
+    mapping(address => UserStats) public userStats;
     
     uint256 public planCount;
     uint256 public totalStakedGlobal;
     uint256 public totalRewardsDistributed;
+    uint256 public totalCompoundedGlobal;
     address public feeCollector;
+    
+    uint256 public constant AUTO_COMPOUND_THRESHOLD = 10 * 1e18; // $10 minimum
     
     event Staked(address indexed user, uint256 planId, uint256 amount, address token, uint256 stakeIndex);
     event RewardsClaimed(address indexed user, uint256 stakeIndex, uint256 amount, uint256 tax);
     event RewardsCompounded(address indexed user, uint256 stakeIndex, uint256 amount);
+    event AutoCompoundToggled(address indexed user, uint256 stakeIndex, bool enabled);
+    event AutoCompoundExecuted(address indexed user, uint256 stakeIndex, uint256 amount);
     event CapitalWithdrawn(address indexed user, uint256 stakeIndex, uint256 amount);
     event PlanCreated(uint256 planId, uint256 minStake, uint256 maxStake, uint256 dailyRate, uint256 minPmHold, uint256 maxPoolSize);
     event PlanUpdated(uint256 planId);
@@ -145,6 +158,8 @@ contract PMVault is Ownable, ReentrancyGuard, Pausable {
             endTime: block.timestamp + LOCK_PERIOD,
             claimedRewards: 0,
             lastClaimTime: block.timestamp,
+            totalCompounded: 0,
+            autoCompound: false,
             isActive: true
         }));
         
@@ -211,14 +226,63 @@ contract PMVault is Ownable, ReentrancyGuard, Pausable {
         s.amount = newAmount;
         s.claimedRewards += pending;
         s.lastClaimTime = block.timestamp;
+        s.totalCompounded += pending;
+        
+        // Update user stats
+        userStats[msg.sender].totalCompounded += pending;
+        userStats[msg.sender].compoundCount += 1;
         
         // Update pool stats
         plan.currentPoolSize += pending;
         totalStaked[msg.sender] += pending;
         totalStakedGlobal += pending;
         totalRewardsDistributed += pending;
+        totalCompoundedGlobal += pending;
         
         emit RewardsCompounded(msg.sender, stakeIndex, pending);
+    }
+    
+    function toggleAutoCompound(uint256 stakeIndex) external {
+        require(stakeIndex < userStakes[msg.sender].length, "Invalid stake");
+        Stake storage s = userStakes[msg.sender][stakeIndex];
+        require(s.isActive, "Stake inactive");
+        
+        s.autoCompound = !s.autoCompound;
+        emit AutoCompoundToggled(msg.sender, stakeIndex, s.autoCompound);
+    }
+    
+    function executeAutoCompound(address user, uint256 stakeIndex) external nonReentrant whenNotPaused {
+        require(stakeIndex < userStakes[user].length, "Invalid stake");
+        Stake storage s = userStakes[user][stakeIndex];
+        require(s.isActive, "Stake inactive");
+        require(s.autoCompound, "Auto-compound not enabled");
+        
+        uint256 pending = calculatePendingRewards(user, stakeIndex);
+        require(pending >= AUTO_COMPOUND_THRESHOLD, "Below auto-compound threshold");
+        
+        Plan storage plan = plans[s.planId];
+        uint256 newAmount = s.amount + pending;
+        require(newAmount <= plan.maxStake, "Exceeds max stake");
+        require(plan.currentPoolSize + pending <= plan.maxPoolSize, "Pool full");
+        
+        // Add rewards to stake amount
+        s.amount = newAmount;
+        s.claimedRewards += pending;
+        s.lastClaimTime = block.timestamp;
+        s.totalCompounded += pending;
+        
+        // Update user stats
+        userStats[user].totalCompounded += pending;
+        userStats[user].compoundCount += 1;
+        
+        // Update pool stats
+        plan.currentPoolSize += pending;
+        totalStaked[user] += pending;
+        totalStakedGlobal += pending;
+        totalRewardsDistributed += pending;
+        totalCompoundedGlobal += pending;
+        
+        emit AutoCompoundExecuted(user, stakeIndex, pending);
     }
     
     function withdrawCapital(uint256 stakeIndex) external nonReentrant whenNotPaused {
@@ -246,6 +310,11 @@ contract PMVault is Ownable, ReentrancyGuard, Pausable {
         return userStakes[user];
     }
     
+    function getUserStats(address user) external view returns (uint256 _totalCompounded, uint256 _compoundCount) {
+        UserStats storage stats = userStats[user];
+        return (stats.totalCompounded, stats.compoundCount);
+    }
+    
     function getPlanInfo(uint256 planId) external view returns (Plan memory) {
         require(planId < planCount, "Invalid plan");
         return plans[planId];
@@ -254,9 +323,32 @@ contract PMVault is Ownable, ReentrancyGuard, Pausable {
     function getGlobalStats() external view returns (
         uint256 _totalStaked,
         uint256 _totalRewards,
-        uint256 _planCount
+        uint256 _planCount,
+        uint256 _totalCompounded
     ) {
-        return (totalStakedGlobal, totalRewardsDistributed, planCount);
+        return (totalStakedGlobal, totalRewardsDistributed, planCount, totalCompoundedGlobal);
+    }
+    
+    function calculateProjectedGrowth(address user, uint256 stakeIndex, uint256 daysForward) external view returns (uint256) {
+        require(stakeIndex < userStakes[user].length, "Invalid stake");
+        Stake storage s = userStakes[user][stakeIndex];
+        if (!s.isActive) return 0;
+        
+        Plan storage plan = plans[s.planId];
+        uint256 currentAmount = s.amount;
+        uint256 projectedAmount = currentAmount;
+        
+        // Calculate compound growth over specified days
+        for (uint256 i = 0; i < daysForward; i++) {
+            uint256 dailyReward = (projectedAmount * plan.dailyRate) / 10000;
+            projectedAmount += dailyReward;
+        }
+        
+        return projectedAmount - currentAmount;
+    }
+    
+    function getAutoCompoundThreshold() external pure returns (uint256) {
+        return AUTO_COMPOUND_THRESHOLD;
     }
     
     // Admin functions
