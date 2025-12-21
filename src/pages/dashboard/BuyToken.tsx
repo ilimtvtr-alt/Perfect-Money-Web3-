@@ -12,7 +12,7 @@ import { HeroBanner } from "@/components/HeroBanner";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { Footer } from "@/components/Footer";
 import { WalletCard } from "@/components/WalletCard";
-import { ArrowLeft, Wallet, ArrowRightLeft, Clock, TrendingUp, Loader2, Lock, Unlock, CheckCircle } from "lucide-react";
+import { ArrowLeft, Wallet, ArrowRightLeft, Clock, TrendingUp, Loader2, Lock, Unlock, CheckCircle, AlertTriangle } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -68,70 +68,61 @@ const BuyTokenPage = () => {
     chainId: 56,
   });
 
-  // Read active round
-  const { data: activeRound } = useReadContract({
+  // Read token decimals
+  const { data: tokenDecimals } = useReadContract({
     address: PRESALE_ADDRESS,
     abi: PMPresaleABI,
-    functionName: 'getActiveRound',
+    functionName: 'tokenDecimals',
     chainId: 56,
   });
 
-  // Read total sold
-  const { data: totalSold } = useReadContract({
+  // Read round info for each round using rounds getter
+  const { data: seedRoundData, refetch: refetchSeed } = useReadContract({
     address: PRESALE_ADDRESS,
     abi: PMPresaleABI,
-    functionName: 'getTotalSold',
-    chainId: 56,
-  });
-
-  // Read total supply
-  const { data: totalSupply } = useReadContract({
-    address: PRESALE_ADDRESS,
-    abi: PMPresaleABI,
-    functionName: 'getTotalSupply',
-    chainId: 56,
-  });
-
-  // Read round info for each round
-  const { data: seedRoundInfo } = useReadContract({
-    address: PRESALE_ADDRESS,
-    abi: PMPresaleABI,
-    functionName: 'getRoundInfo',
+    functionName: 'rounds',
     args: [0],
     chainId: 56,
   });
 
-  const { data: privateRoundInfo } = useReadContract({
+  const { data: privateRoundData, refetch: refetchPrivate } = useReadContract({
     address: PRESALE_ADDRESS,
     abi: PMPresaleABI,
-    functionName: 'getRoundInfo',
+    functionName: 'rounds',
     args: [1],
     chainId: 56,
   });
 
-  const { data: publicRoundInfo } = useReadContract({
+  const { data: publicRoundData, refetch: refetchPublic } = useReadContract({
     address: PRESALE_ADDRESS,
     abi: PMPresaleABI,
-    functionName: 'getRoundInfo',
+    functionName: 'rounds',
     args: [2],
     chainId: 56,
   });
 
-  // Read user purchased amount for selected round
-  const { data: userPurchased } = useReadContract({
+  // Read user purchased amount for each round
+  const { data: userPurchasedSeed, refetch: refetchUserSeed } = useReadContract({
     address: PRESALE_ADDRESS,
     abi: PMPresaleABI,
     functionName: 'purchasedAmount',
-    args: [selectedRound, address || '0x0000000000000000000000000000000000000000'],
+    args: [0, address || '0x0000000000000000000000000000000000000000'],
     chainId: 56,
   });
 
-  // Check if user is whitelisted for selected round
-  const { data: isWhitelisted } = useReadContract({
+  const { data: userPurchasedPrivate, refetch: refetchUserPrivate } = useReadContract({
     address: PRESALE_ADDRESS,
     abi: PMPresaleABI,
-    functionName: 'isWhitelisted',
-    args: [selectedRound, address || '0x0000000000000000000000000000000000000000'],
+    functionName: 'purchasedAmount',
+    args: [1, address || '0x0000000000000000000000000000000000000000'],
+    chainId: 56,
+  });
+
+  const { data: userPurchasedPublic, refetch: refetchUserPublic } = useReadContract({
+    address: PRESALE_ADDRESS,
+    abi: PMPresaleABI,
+    functionName: 'purchasedAmount',
+    args: [2, address || '0x0000000000000000000000000000000000000000'],
     chainId: 56,
   });
 
@@ -143,43 +134,35 @@ const BuyTokenPage = () => {
     hash: txHash,
   });
 
+  // Parse round data helper
+  const parseRoundData = (data: any): RoundInfo | null => {
+    if (!data) return null;
+    return {
+      price: data[0],
+      supply: data[1],
+      sold: data[2],
+      start: data[3],
+      end: data[4],
+      minBuy: data[5],
+      maxBuyTokens: data[6],
+      whitelistEnabled: data[7],
+    };
+  };
+
   // Process round info
   const roundInfos: (RoundInfo | null)[] = [
-    seedRoundInfo ? {
-      price: seedRoundInfo[0],
-      supply: seedRoundInfo[1],
-      sold: seedRoundInfo[2],
-      start: seedRoundInfo[3],
-      end: seedRoundInfo[4],
-      minBuy: seedRoundInfo[5],
-      maxBuyTokens: seedRoundInfo[6],
-      whitelistEnabled: seedRoundInfo[7],
-    } : null,
-    privateRoundInfo ? {
-      price: privateRoundInfo[0],
-      supply: privateRoundInfo[1],
-      sold: privateRoundInfo[2],
-      start: privateRoundInfo[3],
-      end: privateRoundInfo[4],
-      minBuy: privateRoundInfo[5],
-      maxBuyTokens: privateRoundInfo[6],
-      whitelistEnabled: privateRoundInfo[7],
-    } : null,
-    publicRoundInfo ? {
-      price: publicRoundInfo[0],
-      supply: publicRoundInfo[1],
-      sold: publicRoundInfo[2],
-      start: publicRoundInfo[3],
-      end: publicRoundInfo[4],
-      minBuy: publicRoundInfo[5],
-      maxBuyTokens: publicRoundInfo[6],
-      whitelistEnabled: publicRoundInfo[7],
-    } : null,
+    parseRoundData(seedRoundData),
+    parseRoundData(privateRoundData),
+    parseRoundData(publicRoundData),
   ];
 
+  const userPurchased = [userPurchasedSeed, userPurchasedPrivate, userPurchasedPublic];
+
   const currentRoundInfo = roundInfos[selectedRound];
+  const currentUserPurchased = userPurchased[selectedRound] || 0n;
 
   // Calculate exchange rate for selected round
+  const decimals = tokenDecimals || 18;
   const getExchangeRate = (roundInfo: RoundInfo | null) => {
     if (!roundInfo || roundInfo.price === 0n) return 100000;
     // price is in wei per token, so 1 BNB (1e18 wei) / price = tokens per BNB
@@ -188,9 +171,17 @@ const BuyTokenPage = () => {
 
   const exchangeRate = getExchangeRate(currentRoundInfo);
 
-  // Calculate totals
-  const totalSoldAmount = totalSold ? Number(formatEther(totalSold)) : 0;
-  const totalSupplyAmount = totalSupply ? Number(formatEther(totalSupply)) : 20000000000;
+  // Calculate totals from all rounds
+  const totalSoldAmount = roundInfos.reduce((acc, info) => {
+    if (!info) return acc;
+    return acc + Number(formatUnits(info.sold, Number(decimals)));
+  }, 0);
+
+  const totalSupplyAmount = roundInfos.reduce((acc, info) => {
+    if (!info) return acc;
+    return acc + Number(formatUnits(info.supply, Number(decimals)));
+  }, 0);
+
   const soldPercentage = totalSupplyAmount > 0 ? (totalSoldAmount / totalSupplyAmount) * 100 : 0;
   const remaining = totalSupplyAmount - totalSoldAmount;
 
@@ -246,11 +237,19 @@ const BuyTokenPage = () => {
     if (isConfirmed && txHash) {
       setIsProcessing(false);
       setShowSuccessModal(true);
+      toast.dismiss("confirm-tx");
       toast.success(`Purchase successful! ${parseFloat(pmAmount).toLocaleString()} PM added to your balance.`);
       window.dispatchEvent(new Event('balanceUpdate'));
       window.dispatchEvent(new Event('transactionUpdate'));
       setBnbAmount("");
       setPmAmount("");
+      // Refetch data
+      refetchSeed();
+      refetchPrivate();
+      refetchPublic();
+      refetchUserSeed();
+      refetchUserPrivate();
+      refetchUserPublic();
     }
   }, [isConfirmed, txHash, pmAmount]);
 
@@ -287,9 +286,9 @@ const BuyTokenPage = () => {
       return;
     }
 
-    if (currentRoundInfo?.whitelistEnabled && !isWhitelisted) {
-      toast.error("You are not whitelisted for this round");
-      return;
+    // Whitelist check is done on-chain, so we just warn the user
+    if (currentRoundInfo?.whitelistEnabled) {
+      toast.info("This round requires whitelist. Transaction will fail if you're not whitelisted.");
     }
 
     const bnbRequired = parseFloat(bnbAmount);
@@ -303,6 +302,16 @@ const BuyTokenPage = () => {
     const minBuyBnb = currentRoundInfo ? Number(formatEther(currentRoundInfo.minBuy)) : 0.01;
     if (bnbRequired < minBuyBnb) {
       toast.error(`Minimum purchase is ${minBuyBnb} BNB`);
+      return;
+    }
+
+    // Check max buy tokens
+    const pmToBuy = parseFloat(pmAmount);
+    const alreadyPurchased = currentUserPurchased ? Number(formatUnits(currentUserPurchased as bigint, Number(decimals))) : 0;
+    const maxTokens = currentRoundInfo ? Number(formatUnits(currentRoundInfo.maxBuyTokens, Number(decimals))) : 0;
+    
+    if (maxTokens > 0 && (alreadyPurchased + pmToBuy) > maxTokens) {
+      toast.error(`Exceeds max per wallet. You can buy up to ${(maxTokens - alreadyPurchased).toLocaleString()} more PM`);
       return;
     }
 
@@ -330,6 +339,7 @@ const BuyTokenPage = () => {
 
   const getRoundStatus = (roundInfo: RoundInfo | null, index: number) => {
     if (!roundInfo) return "Not Configured";
+    if (roundInfo.price === 0n) return "Not Configured";
     const now = Math.floor(Date.now() / 1000);
     if (now < Number(roundInfo.start)) return "Upcoming";
     if (now > Number(roundInfo.end)) return "Ended";
@@ -415,9 +425,10 @@ const BuyTokenPage = () => {
               const info = roundInfos[roundIndex];
               const status = getRoundStatus(info, roundIndex);
               const isActive = status === "Active";
-              const roundSold = info ? Number(formatEther(info.sold)) : 0;
-              const roundSupply = info ? Number(formatEther(info.supply)) : 0;
+              const roundSold = info ? Number(formatUnits(info.sold, Number(decimals))) : 0;
+              const roundSupply = info ? Number(formatUnits(info.supply, Number(decimals))) : 0;
               const roundProgress = roundSupply > 0 ? (roundSold / roundSupply) * 100 : 0;
+              const userBought = userPurchased[roundIndex] ? Number(formatUnits(userPurchased[roundIndex] as bigint, Number(decimals))) : 0;
 
               return (
                 <TabsContent key={roundIndex} value={roundIndex.toString()} className="space-y-6">
@@ -453,7 +464,7 @@ const BuyTokenPage = () => {
                       </div>
                       <div className="p-3 bg-background/50 rounded-lg">
                         <p className="text-xs text-muted-foreground mb-1">Max Per Wallet</p>
-                        <p className="text-sm md:text-base font-bold">{info ? Number(formatEther(info.maxBuyTokens)).toLocaleString('en-US', { maximumFractionDigits: 0 }) : '0'} PM</p>
+                        <p className="text-sm md:text-base font-bold">{info ? Number(formatUnits(info.maxBuyTokens, Number(decimals))).toLocaleString('en-US', { maximumFractionDigits: 0 }) : '0'} PM</p>
                       </div>
                     </div>
 
@@ -463,177 +474,177 @@ const BuyTokenPage = () => {
                         <span className="text-sm font-medium">{ROUND_NAMES[roundIndex]} Progress</span>
                         <span className="text-sm font-bold text-primary">{roundProgress.toFixed(2)}%</span>
                       </div>
-                      <Progress value={roundProgress} className="h-2" />
+                      <Progress value={roundProgress} className="h-3" />
                       <div className="flex justify-between mt-2 text-xs text-muted-foreground">
                         <span>Sold: {roundSold.toLocaleString('en-US', { maximumFractionDigits: 0 })} PM</span>
-                        <span>Available: {(roundSupply - roundSold).toLocaleString('en-US', { maximumFractionDigits: 0 })} PM</span>
+                        <span>Remaining: {(roundSupply - roundSold).toLocaleString('en-US', { maximumFractionDigits: 0 })} PM</span>
                       </div>
                     </div>
-
-                    {/* Time Info */}
-                    <div className="grid grid-cols-2 gap-4 text-sm">
-                      <div>
-                        <span className="text-muted-foreground">Start:</span>{" "}
-                        <span className="font-medium">{info ? formatDate(info.start) : 'Not Set'}</span>
-                      </div>
-                      <div>
-                        <span className="text-muted-foreground">End:</span>{" "}
-                        <span className="font-medium">{info ? formatDate(info.end) : 'Not Set'}</span>
-                      </div>
-                    </div>
-
-                    {/* Countdown */}
-                    {isActive && (
-                      <div className="mt-4 p-4 bg-background/50 rounded-lg border border-primary/20">
-                        <div className="flex items-center gap-2 mb-3">
-                          <Clock className="h-5 w-5 text-primary" />
-                          <span className="font-bold">Round Ends In:</span>
-                        </div>
-                        <div className="grid grid-cols-4 gap-2">
-                          {[
-                            { label: "Days", value: timeLeft.days },
-                            { label: "Hours", value: timeLeft.hours },
-                            { label: "Minutes", value: timeLeft.minutes },
-                            { label: "Seconds", value: timeLeft.seconds }
-                          ].map(item => (
-                            <div key={item.label} className="text-center p-2 bg-primary/10 rounded-lg">
-                              <div className="text-xl md:text-2xl font-bold text-primary">{item.value.toString().padStart(2, '0')}</div>
-                              <div className="text-[10px] md:text-xs text-muted-foreground">{item.label}</div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
 
                     {/* User Purchase Info */}
-                    {isConnected && userPurchased && userPurchased > 0n && (
-                      <div className="mt-4 p-3 bg-green-500/10 rounded-lg border border-green-500/20">
-                        <p className="text-sm text-green-400">
-                          <CheckCircle className="w-4 h-4 inline mr-2" />
-                          You have purchased: {Number(formatEther(userPurchased)).toLocaleString('en-US', { maximumFractionDigits: 2 })} PM
-                        </p>
+                    {isConnected && userBought > 0 && (
+                      <div className="p-3 bg-primary/10 rounded-lg border border-primary/20 mb-4">
+                        <p className="text-sm text-muted-foreground">Your Purchase</p>
+                        <p className="text-lg font-bold text-primary">{userBought.toLocaleString('en-US', { maximumFractionDigits: 0 })} PM</p>
                       </div>
                     )}
-                  </Card>
 
-                  {/* Buy Token Form */}
-                  <Card className="p-8 bg-card/50 backdrop-blur-sm">
-                    <div className="flex items-center gap-3 mb-6">
-                      <div className="p-3 rounded-lg bg-green-500/10">
-                        <Wallet className="h-6 w-6 text-green-500" />
+                    {/* Round Dates */}
+                    <div className="grid grid-cols-2 gap-4 text-sm">
+                      <div className="flex items-center gap-2">
+                        <Clock className="w-4 h-4 text-muted-foreground" />
+                        <div>
+                          <p className="text-xs text-muted-foreground">Start</p>
+                          <p className="font-medium">{info ? formatDate(info.start) : 'Not Set'}</p>
+                        </div>
                       </div>
-                      <div>
-                        <h1 className="text-xl md:text-3xl font-bold">Buy {ROUND_NAMES[roundIndex]} Round</h1>
-                        <p className="text-sm md:text-base text-muted-foreground">Exchange BNB for PM tokens at {ROUND_NAMES[roundIndex]} price</p>
+                      <div className="flex items-center gap-2">
+                        <Clock className="w-4 h-4 text-muted-foreground" />
+                        <div>
+                          <p className="text-xs text-muted-foreground">End</p>
+                          <p className="font-medium">{info ? formatDate(info.end) : 'Not Set'}</p>
+                        </div>
                       </div>
                     </div>
+                  </Card>
 
-                    <div className="space-y-6">
-                      {/* From */}
-                      <div className="space-y-2">
-                        <Label htmlFor="bnb">From (BNB)</Label>
-                        <div className="relative">
-                          <div className="absolute left-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
-                            <img src={bnbLogo} alt="BNB" className="h-5 w-5" />
-                          </div>
-                          <Input 
-                            id="bnb" 
-                            type="number" 
-                            placeholder="0.00" 
-                            value={bnbAmount} 
-                            onChange={e => handleBnbChange(e.target.value)} 
-                            className="pl-12"
-                            disabled={!isActive || presaleEnded}
-                          />
-                          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">BNB</span>
-                        </div>
+                  {/* Countdown Timer */}
+                  {(isActive || isRoundUpcoming(info)) && selectedRound === roundIndex && (
+                    <Card className="p-4 bg-gradient-to-r from-primary/10 to-secondary/10 border-primary/20">
+                      <div className="text-center mb-3">
                         <p className="text-sm text-muted-foreground">
-                          Available: {bnbBalance ? parseFloat(bnbBalance.formatted).toFixed(4) : '0.0000'} BNB
+                          {isRoundUpcoming(info) ? "Round Starts In" : "Round Ends In"}
                         </p>
                       </div>
+                      <div className="grid grid-cols-4 gap-2 text-center">
+                        {Object.entries(timeLeft).map(([unit, value]) => (
+                          <div key={unit} className="p-2 bg-background/50 rounded-lg">
+                            <p className="text-2xl font-bold text-primary">{value}</p>
+                            <p className="text-xs text-muted-foreground capitalize">{unit}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </Card>
+                  )}
 
-                      {/* Swap Icon */}
+                  {/* Buy Form */}
+                  <Card className="p-6">
+                    <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
+                      <Wallet className="h-5 w-5 text-primary" />
+                      Buy PM Tokens
+                    </h3>
+
+                    <div className="space-y-4">
+                      {/* BNB Input */}
+                      <div className="space-y-2">
+                        <Label className="flex items-center gap-2">
+                          <img src={bnbLogo} alt="BNB" className="w-5 h-5" />
+                          You Pay (BNB)
+                        </Label>
+                        <div className="relative">
+                          <Input
+                            type="number"
+                            placeholder="0.00"
+                            value={bnbAmount}
+                            onChange={(e) => handleBnbChange(e.target.value)}
+                            className="pr-16"
+                            disabled={!isActive || presaleEnded}
+                          />
+                          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+                            BNB
+                          </span>
+                        </div>
+                        {bnbBalance && (
+                          <p className="text-xs text-muted-foreground">
+                            Balance: {parseFloat(bnbBalance.formatted).toFixed(4)} BNB
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Exchange Icon */}
                       <div className="flex justify-center">
-                        <div className="p-2 rounded-lg bg-primary/10">
+                        <div className="p-2 bg-primary/10 rounded-full">
                           <ArrowRightLeft className="h-5 w-5 text-primary" />
                         </div>
                       </div>
 
-                      {/* To */}
+                      {/* PM Output */}
                       <div className="space-y-2">
-                        <Label htmlFor="pm">To (PM)</Label>
+                        <Label className="flex items-center gap-2">
+                          <img src={pmLogo} alt="PM" className="w-5 h-5 rounded-full" />
+                          You Receive (PM)
+                        </Label>
                         <div className="relative">
-                          <div className="absolute left-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
-                            <img src={pmLogo} alt="PM" className="h-5 w-5" />
-                          </div>
-                          <Input 
-                            id="pm" 
-                            type="number" 
-                            placeholder="0.00" 
-                            value={pmAmount} 
-                            onChange={e => handlePmChange(e.target.value)} 
-                            className="pl-12"
+                          <Input
+                            type="number"
+                            placeholder="0.00"
+                            value={pmAmount}
+                            onChange={(e) => handlePmChange(e.target.value)}
+                            className="pr-16"
                             disabled={!isActive || presaleEnded}
                           />
-                          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">PM</span>
+                          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+                            PM
+                          </span>
                         </div>
                       </div>
 
-                      {/* Exchange Info */}
-                      <div className="p-4 rounded-lg bg-muted/50 space-y-2">
-                        <div className="flex justify-between text-sm">
+                      {/* Exchange Rate Info */}
+                      <div className="p-3 bg-muted/50 rounded-lg space-y-2 text-sm">
+                        <div className="flex justify-between">
                           <span className="text-muted-foreground">Exchange Rate</span>
                           <span className="font-medium">1 BNB = {exchangeRate.toLocaleString()} PM</span>
                         </div>
-                        <div className="flex justify-between text-sm">
+                        <div className="flex justify-between">
                           <span className="text-muted-foreground">Network Fee</span>
-                          <span className="font-medium">~0.0003 BNB</span>
+                          <span className="font-medium">~0.0005 BNB</span>
                         </div>
-                        {info?.whitelistEnabled && (
-                          <div className="flex justify-between text-sm">
-                            <span className="text-muted-foreground">Whitelist Status</span>
-                            <span className={`font-medium ${isWhitelisted ? 'text-green-500' : 'text-red-500'}`}>
-                              {isWhitelisted ? 'Whitelisted' : 'Not Whitelisted'}
-                            </span>
-                          </div>
-                        )}
                       </div>
 
+                      {/* Whitelist Warning */}
+                      {info?.whitelistEnabled && (
+                        <div className="p-3 bg-yellow-500/10 border border-yellow-500/20 rounded-lg">
+                          <p className="text-sm text-yellow-400 flex items-center gap-2">
+                            <AlertTriangle className="h-4 w-4" />
+                            This round is whitelist-only. Make sure you're whitelisted before purchasing.
+                          </p>
+                        </div>
+                      )}
+
                       {/* Status Messages */}
-                      {!isActive && !presaleEnded && (
-                        <div className="p-4 rounded-lg bg-yellow-500/10 border border-yellow-500/20">
-                          <p className="text-sm text-yellow-400">
-                            <Lock className="w-4 h-4 inline mr-2" />
-                            This round is {status === "Upcoming" ? "not yet started" : "ended"}. Please select an active round.
+                      {!isActive && status !== "Not Configured" && (
+                        <div className="p-3 bg-muted/50 rounded-lg text-center">
+                          <p className="text-sm text-muted-foreground">
+                            {isRoundUpcoming(info) 
+                              ? "This round has not started yet" 
+                              : "This round has ended"}
                           </p>
                         </div>
                       )}
 
-                      {info?.whitelistEnabled && !isWhitelisted && isConnected && (
-                        <div className="p-4 rounded-lg bg-red-500/10 border border-red-500/20">
-                          <p className="text-sm text-red-400">
-                            <Lock className="w-4 h-4 inline mr-2" />
-                            This round requires whitelist access. You are not whitelisted.
-                          </p>
-                        </div>
-                      )}
-
-                      <Button 
-                        variant="gradient" 
-                        size="lg" 
-                        className="w-full" 
+                      {/* Buy Button */}
+                      <Button
+                        variant="gradient"
+                        size="lg"
+                        className="w-full"
                         onClick={handleBuy}
-                        disabled={isProcessing || isPending || isConfirming || !isConnected || !isActive || presaleEnded || (info?.whitelistEnabled && !isWhitelisted)}
+                        disabled={!isConnected || !isActive || isPending || isConfirming || isProcessing || presaleEnded}
                       >
-                        {(isProcessing || isPending || isConfirming) ? (
+                        {!isConnected ? (
+                          "Connect Wallet"
+                        ) : presaleEnded ? (
+                          "Presale Ended"
+                        ) : !isActive ? (
+                          "Round Not Active"
+                        ) : isPending || isConfirming || isProcessing ? (
                           <>
                             <Loader2 className="h-5 w-5 mr-2 animate-spin" />
-                            {isPending ? "Confirm in Wallet..." : isConfirming ? "Processing..." : "Loading..."}
+                            {isPending ? "Confirming..." : "Processing..."}
                           </>
                         ) : (
                           <>
-                            <Wallet className="h-5 w-5 mr-2" />
-                            {!isConnected ? "Connect Wallet" : !isActive ? "Round Not Active" : `Buy ${ROUND_NAMES[roundIndex]} Tokens`}
+                            <TrendingUp className="h-5 w-5 mr-2" />
+                            Buy PM Tokens
                           </>
                         )}
                       </Button>
@@ -643,6 +654,22 @@ const BuyTokenPage = () => {
               );
             })}
           </Tabs>
+
+          {/* Claim Info */}
+          <Card className="p-4 bg-gradient-to-r from-green-500/10 to-emerald-500/10 border-green-500/20">
+            <div className="flex items-center gap-3">
+              <CheckCircle className="h-6 w-6 text-green-500" />
+              <div>
+                <p className="font-medium">Token Claiming</p>
+                <p className="text-sm text-muted-foreground">
+                  After the presale ends, claim your tokens from the{" "}
+                  <Link to="/dashboard/token-claim" className="text-primary hover:underline">
+                    Token Claim page
+                  </Link>
+                </p>
+              </div>
+            </div>
+          </Card>
         </div>
       </main>
 
@@ -650,39 +677,42 @@ const BuyTokenPage = () => {
       <Dialog open={showSuccessModal} onOpenChange={setShowSuccessModal}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <div className="flex justify-center mb-4">
-              <div className="p-4 rounded-full bg-green-500/20">
-                <TrendingUp className="h-12 w-12 text-green-500" />
+            <DialogTitle className="flex items-center gap-2">
+              <CheckCircle className="h-6 w-6 text-green-500" />
+              Purchase Successful!
+            </DialogTitle>
+            <DialogDescription className="space-y-4 pt-4">
+              <div className="p-4 bg-green-500/10 rounded-lg text-center">
+                <p className="text-3xl font-bold text-green-500 mb-1">
+                  {parseFloat(pmAmount || "0").toLocaleString()} PM
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  Tokens purchased in {ROUND_NAMES[selectedRound]} Round
+                </p>
               </div>
-            </div>
-            <DialogTitle className="text-center text-2xl">Purchase Successful!</DialogTitle>
-            <DialogDescription className="text-center">
-              Your PM tokens have been successfully purchased from the {ROUND_NAMES[selectedRound]} round.
+              <p className="text-sm text-center text-muted-foreground">
+                Your tokens will be available to claim after the presale ends.
+              </p>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  className="flex-1"
+                  onClick={() => setShowSuccessModal(false)}
+                >
+                  Close
+                </Button>
+                <Button
+                  variant="gradient"
+                  className="flex-1"
+                  asChild
+                >
+                  <Link to="/dashboard/token-claim">
+                    View Claims
+                  </Link>
+                </Button>
+              </div>
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="p-4 bg-muted/50 rounded-lg space-y-2">
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Transaction Hash:</span>
-                <span className="font-mono text-xs">{txHash ? `${txHash.slice(0, 8)}...${txHash.slice(-6)}` : 'N/A'}</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Status:</span>
-                <span className="text-green-500 font-medium">Confirmed</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Network:</span>
-                <span className="font-medium">BSC Mainnet</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Round:</span>
-                <span className="font-medium">{ROUND_NAMES[selectedRound]}</span>
-              </div>
-            </div>
-            <Button variant="gradient" className="w-full" onClick={() => setShowSuccessModal(false)}>
-              Continue
-            </Button>
-          </div>
         </DialogContent>
       </Dialog>
 

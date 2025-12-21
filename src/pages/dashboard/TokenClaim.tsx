@@ -10,20 +10,22 @@ import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { Footer } from "@/components/Footer";
 import { WalletCard } from "@/components/WalletCard";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, Gift, Clock, CheckCircle, Loader2, Lock, AlertTriangle } from "lucide-react";
+import { ArrowLeft, Gift, Clock, CheckCircle, Loader2, Lock, AlertTriangle, TrendingUp } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { useAccount, useReadContract, useWriteContract, useWaitForTransactionReceipt } from 'wagmi';
-import { formatEther } from 'viem';
+import { formatUnits } from 'viem';
 import { PMTokenClaimABI } from "@/contracts/swapABI";
 import { CONTRACT_ADDRESSES } from "@/contracts/addresses";
 
 const CLAIM_ADDRESS = CONTRACT_ADDRESSES[56].PMTokenClaim as `0x${string}`;
 const ROUND_NAMES = ["Seed", "Private", "Public"] as const;
 const ROUND_COLORS = ["bg-yellow-500/20 text-yellow-400", "bg-blue-500/20 text-blue-400", "bg-green-500/20 text-green-400"];
+const ROUND_BORDERS = ["border-yellow-500/30", "border-blue-500/30", "border-green-500/30"];
 
 const TokenClaimPage = () => {
   const { address, isConnected } = useAccount();
+  const [claimingRound, setClaimingRound] = useState<number | null>(null);
 
   // Read claim enabled status
   const { data: claimEnabled } = useReadContract({
@@ -41,8 +43,8 @@ const TokenClaimPage = () => {
     chainId: 56,
   });
 
-  // Read total claimed
-  const { data: totalClaimed } = useReadContract({
+  // Read total claimed globally
+  const { data: totalClaimedGlobal } = useReadContract({
     address: CLAIM_ADDRESS,
     abi: PMTokenClaimABI,
     functionName: 'totalClaimed',
@@ -90,12 +92,22 @@ const TokenClaimPage = () => {
   // Handle transaction confirmation
   useEffect(() => {
     if (isConfirmed && txHash) {
+      toast.dismiss("claim-tx");
+      toast.dismiss("claim-all-tx");
       toast.success("Tokens claimed successfully!");
+      setClaimingRound(null);
       refetchUserInfo();
     }
   }, [isConfirmed, txHash]);
 
   const handleClaim = async (round: number) => {
+    if (!isConnected) {
+      toast.error("Please connect your wallet");
+      return;
+    }
+
+    setClaimingRound(round);
+    
     try {
       writeContract({
         address: CLAIM_ADDRESS,
@@ -106,11 +118,19 @@ const TokenClaimPage = () => {
       
       toast.loading("Claiming tokens...", { id: "claim-tx" });
     } catch (error: any) {
+      setClaimingRound(null);
       toast.error(error?.message || "Claim failed");
     }
   };
 
   const handleClaimAll = async () => {
+    if (!isConnected) {
+      toast.error("Please connect your wallet");
+      return;
+    }
+
+    setClaimingRound(-1); // -1 indicates claim all
+    
     try {
       writeContract({
         address: CLAIM_ADDRESS,
@@ -121,6 +141,7 @@ const TokenClaimPage = () => {
       
       toast.loading("Claiming all tokens...", { id: "claim-all-tx" });
     } catch (error: any) {
+      setClaimingRound(null);
       toast.error(error?.message || "Claim failed");
     }
   };
@@ -135,23 +156,38 @@ const TokenClaimPage = () => {
   };
 
   const getVestingStatus = (vestingInfo: any) => {
-    if (!vestingInfo || !claimEnabled) return "Not Started";
+    if (!vestingInfo || !claimEnabled || !tgeTimestamp) return "Not Started";
     const now = Math.floor(Date.now() / 1000);
+    const tgePercent = Number(vestingInfo[0]);
+    
+    // 100% TGE means fully vested immediately
+    if (tgePercent >= 10000) return "Fully Vested";
+    
     const cliffEnd = Number(vestingInfo[3]);
     const vestingEnd = Number(vestingInfo[4]);
     
+    if (cliffEnd === 0) return "Awaiting TGE";
     if (now < cliffEnd) return "In Cliff";
     if (now < vestingEnd) return "Vesting";
     return "Fully Vested";
   };
 
+  const getVestingProgress = (vestingInfo: any, purchased: bigint, claimed: bigint) => {
+    if (!purchased || purchased === 0n) return 0;
+    return (Number(claimed) / Number(purchased)) * 100;
+  };
+
   // Parse user info
-  const purchased = userInfo ? (userInfo as any)[0] : [0n, 0n, 0n];
-  const claimed = userInfo ? (userInfo as any)[1] : [0n, 0n, 0n];
-  const claimable = userInfo ? (userInfo as any)[2] : [0n, 0n, 0n];
-  const totalPurchased = userInfo ? (userInfo as any)[3] : 0n;
-  const totalUserClaimed = userInfo ? (userInfo as any)[4] : 0n;
-  const totalClaimableUser = userInfo ? (userInfo as any)[5] : 0n;
+  const purchased = userInfo ? (userInfo as any)[0] as bigint[] : [0n, 0n, 0n];
+  const claimed = userInfo ? (userInfo as any)[1] as bigint[] : [0n, 0n, 0n];
+  const claimable = userInfo ? (userInfo as any)[2] as bigint[] : [0n, 0n, 0n];
+  const totalPurchased = userInfo ? (userInfo as any)[3] as bigint : 0n;
+  const totalUserClaimed = userInfo ? (userInfo as any)[4] as bigint : 0n;
+  const totalClaimableUser = userInfo ? (userInfo as any)[5] as bigint : 0n;
+
+  const formatTokens = (value: bigint) => {
+    return Number(formatUnits(value, 18)).toLocaleString('en-US', { maximumFractionDigits: 0 });
+  };
 
   return (
     <div className="min-h-screen bg-background flex flex-col pb-20 lg:pb-0">
@@ -195,33 +231,48 @@ const TokenClaimPage = () => {
               </div>
             )}
 
+            {claimEnabled && tgeTimestamp && (
+              <div className="p-4 rounded-lg bg-green-500/10 border border-green-500/20 mb-4">
+                <p className="text-green-400 flex items-center gap-2">
+                  <CheckCircle className="h-5 w-5" />
+                  TGE occurred on {new Date(Number(tgeTimestamp) * 1000).toLocaleDateString('en-US', {
+                    month: 'long',
+                    day: 'numeric',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                  })}
+                </p>
+              </div>
+            )}
+
             {/* User Summary */}
             {isConnected && (
               <div className="grid grid-cols-3 gap-4">
                 <div className="p-4 bg-background/50 rounded-lg text-center">
                   <p className="text-sm text-muted-foreground mb-1">Total Purchased</p>
-                  <p className="text-xl font-bold">{Number(formatEther(totalPurchased)).toLocaleString('en-US', { maximumFractionDigits: 0 })} PM</p>
+                  <p className="text-xl font-bold">{formatTokens(totalPurchased)} PM</p>
                 </div>
                 <div className="p-4 bg-background/50 rounded-lg text-center">
                   <p className="text-sm text-muted-foreground mb-1">Total Claimed</p>
-                  <p className="text-xl font-bold text-green-500">{Number(formatEther(totalUserClaimed)).toLocaleString('en-US', { maximumFractionDigits: 0 })} PM</p>
+                  <p className="text-xl font-bold text-green-500">{formatTokens(totalUserClaimed)} PM</p>
                 </div>
                 <div className="p-4 bg-background/50 rounded-lg text-center">
                   <p className="text-sm text-muted-foreground mb-1">Available to Claim</p>
-                  <p className="text-xl font-bold text-primary">{Number(formatEther(totalClaimableUser)).toLocaleString('en-US', { maximumFractionDigits: 0 })} PM</p>
+                  <p className="text-xl font-bold text-primary">{formatTokens(totalClaimableUser)} PM</p>
                 </div>
               </div>
             )}
 
-            {isConnected && totalClaimableUser > 0n && (
+            {isConnected && totalClaimableUser > 0n && claimEnabled && (
               <Button
                 variant="gradient"
                 size="lg"
                 className="w-full mt-4"
                 onClick={handleClaimAll}
-                disabled={isPending || isConfirming || !claimEnabled}
+                disabled={isPending || isConfirming || claimingRound !== null}
               >
-                {(isPending || isConfirming) ? (
+                {(isPending || isConfirming) && claimingRound === -1 ? (
                   <>
                     <Loader2 className="h-5 w-5 mr-2 animate-spin" />
                     Claiming...
@@ -229,10 +280,16 @@ const TokenClaimPage = () => {
                 ) : (
                   <>
                     <Gift className="h-5 w-5 mr-2" />
-                    Claim All ({Number(formatEther(totalClaimableUser)).toLocaleString('en-US', { maximumFractionDigits: 0 })} PM)
+                    Claim All ({formatTokens(totalClaimableUser)} PM)
                   </>
                 )}
               </Button>
+            )}
+
+            {!isConnected && (
+              <div className="p-4 rounded-lg bg-muted/50 text-center mt-4">
+                <p className="text-muted-foreground">Connect your wallet to view your claim status</p>
+              </div>
             )}
           </Card>
 
@@ -243,45 +300,80 @@ const TokenClaimPage = () => {
               const roundClaimed = claimed[index] || 0n;
               const roundClaimable = claimable[index] || 0n;
               const vestingInfo = vestingInfos[index];
-              const progress = roundPurchased > 0n ? (Number(roundClaimed) / Number(roundPurchased)) * 100 : 0;
+              const progress = getVestingProgress(vestingInfo, roundPurchased, roundClaimed);
+              const status = getVestingStatus(vestingInfo);
+              const isClaimingThis = claimingRound === index;
 
               return (
-                <Card key={index} className="p-4">
+                <Card key={index} className={`p-4 border ${ROUND_BORDERS[index]}`}>
                   <div className="flex items-center justify-between mb-4">
                     <Badge className={ROUND_COLORS[index]}>{name} Round</Badge>
-                    <span className="text-xs text-muted-foreground">{getVestingStatus(vestingInfo)}</span>
+                    <span className={`text-xs px-2 py-1 rounded-full ${
+                      status === "Fully Vested" ? "bg-green-500/20 text-green-400" :
+                      status === "Vesting" ? "bg-blue-500/20 text-blue-400" :
+                      status === "In Cliff" ? "bg-yellow-500/20 text-yellow-400" :
+                      "bg-muted text-muted-foreground"
+                    }`}>
+                      {status}
+                    </span>
                   </div>
 
                   <div className="space-y-3">
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">Purchased</span>
-                      <span className="font-medium">{Number(formatEther(roundPurchased)).toLocaleString('en-US', { maximumFractionDigits: 0 })} PM</span>
+                      <span className="font-medium">{formatTokens(roundPurchased)} PM</span>
                     </div>
 
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">Claimed</span>
-                      <span className="font-medium text-green-500">{Number(formatEther(roundClaimed)).toLocaleString('en-US', { maximumFractionDigits: 0 })} PM</span>
+                      <span className="font-medium text-green-500">{formatTokens(roundClaimed)} PM</span>
+                    </div>
+
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Available</span>
+                      <span className="font-medium text-primary">{formatTokens(roundClaimable)} PM</span>
                     </div>
 
                     <Progress value={progress} className="h-2" />
 
                     {vestingInfo && (
-                      <div className="text-xs text-muted-foreground space-y-1">
-                        <p>TGE: {Number(vestingInfo[0]) / 100}%</p>
-                        {Number(vestingInfo[1]) > 0 && <p>Cliff: {formatVestingDuration(vestingInfo[1])}</p>}
-                        {Number(vestingInfo[2]) > 0 && <p>Vesting: {formatVestingDuration(vestingInfo[2])}</p>}
+                      <div className="text-xs text-muted-foreground space-y-1 p-2 bg-muted/30 rounded">
+                        <p className="flex justify-between">
+                          <span>TGE Release:</span>
+                          <span className="font-medium">{Number(vestingInfo[0]) / 100}%</span>
+                        </p>
+                        {Number(vestingInfo[1]) > 0 && (
+                          <p className="flex justify-between">
+                            <span>Cliff:</span>
+                            <span className="font-medium">{formatVestingDuration(vestingInfo[1])}</span>
+                          </p>
+                        )}
+                        {Number(vestingInfo[2]) > 0 && (
+                          <p className="flex justify-between">
+                            <span>Vesting:</span>
+                            <span className="font-medium">{formatVestingDuration(vestingInfo[2])}</span>
+                          </p>
+                        )}
                       </div>
                     )}
 
                     <Button
-                      variant="outline"
+                      variant={roundClaimable > 0n ? "default" : "outline"}
                       size="sm"
                       className="w-full"
                       onClick={() => handleClaim(index)}
-                      disabled={isPending || isConfirming || !claimEnabled || roundClaimable === 0n}
+                      disabled={isPending || isConfirming || !claimEnabled || roundClaimable === 0n || claimingRound !== null}
                     >
-                      {roundClaimable > 0n ? (
-                        `Claim ${Number(formatEther(roundClaimable)).toLocaleString('en-US', { maximumFractionDigits: 0 })} PM`
+                      {(isPending || isConfirming) && isClaimingThis ? (
+                        <>
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                          Claiming...
+                        </>
+                      ) : roundClaimable > 0n ? (
+                        <>
+                          <TrendingUp className="h-4 w-4 mr-2" />
+                          Claim {formatTokens(roundClaimable)} PM
+                        </>
                       ) : (
                         "Nothing to Claim"
                       )}
@@ -296,35 +388,89 @@ const TokenClaimPage = () => {
           <Card className="p-6">
             <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
               <Clock className="h-5 w-5 text-primary" />
-              Vesting Schedule
+              Vesting Schedule Details
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="p-4 rounded-lg bg-yellow-500/10 border border-yellow-500/20">
-                <h4 className="font-bold text-yellow-400 mb-2">Seed Round</h4>
-                <ul className="text-sm space-y-1 text-muted-foreground">
-                  <li>• 25% at TGE</li>
-                  <li>• 6 months cliff</li>
-                  <li>• 12 months linear vesting</li>
+                <h4 className="font-bold text-yellow-400 mb-2 flex items-center gap-2">
+                  <Lock className="h-4 w-4" />
+                  Seed Round
+                </h4>
+                <ul className="text-sm space-y-2 text-muted-foreground">
+                  <li className="flex items-center gap-2">
+                    <CheckCircle className="h-3 w-3 text-green-500" />
+                    25% released at TGE
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Clock className="h-3 w-3 text-yellow-500" />
+                    6 months cliff period
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <TrendingUp className="h-3 w-3 text-blue-500" />
+                    12 months linear vesting
+                  </li>
                 </ul>
               </div>
               <div className="p-4 rounded-lg bg-blue-500/10 border border-blue-500/20">
-                <h4 className="font-bold text-blue-400 mb-2">Private Round</h4>
-                <ul className="text-sm space-y-1 text-muted-foreground">
-                  <li>• 50% at TGE</li>
-                  <li>• 3 months cliff</li>
-                  <li>• 6 months linear vesting</li>
+                <h4 className="font-bold text-blue-400 mb-2 flex items-center gap-2">
+                  <Lock className="h-4 w-4" />
+                  Private Round
+                </h4>
+                <ul className="text-sm space-y-2 text-muted-foreground">
+                  <li className="flex items-center gap-2">
+                    <CheckCircle className="h-3 w-3 text-green-500" />
+                    50% released at TGE
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Clock className="h-3 w-3 text-yellow-500" />
+                    3 months cliff period
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <TrendingUp className="h-3 w-3 text-blue-500" />
+                    6 months linear vesting
+                  </li>
                 </ul>
               </div>
               <div className="p-4 rounded-lg bg-green-500/10 border border-green-500/20">
-                <h4 className="font-bold text-green-400 mb-2">Public Round</h4>
-                <ul className="text-sm space-y-1 text-muted-foreground">
-                  <li>• 100% at TGE</li>
-                  <li>• No cliff</li>
-                  <li>• No vesting</li>
+                <h4 className="font-bold text-green-400 mb-2 flex items-center gap-2">
+                  <CheckCircle className="h-4 w-4" />
+                  Public Round
+                </h4>
+                <ul className="text-sm space-y-2 text-muted-foreground">
+                  <li className="flex items-center gap-2">
+                    <CheckCircle className="h-3 w-3 text-green-500" />
+                    100% released at TGE
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <CheckCircle className="h-3 w-3 text-green-500" />
+                    No cliff period
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <CheckCircle className="h-3 w-3 text-green-500" />
+                    No vesting required
+                  </li>
                 </ul>
               </div>
             </div>
           </Card>
+
+          {/* Global Stats */}
+          {totalClaimedGlobal && (
+            <Card className="p-4 bg-gradient-to-r from-primary/10 to-secondary/10 border-primary/20">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <TrendingUp className="h-6 w-6 text-primary" />
+                  <div>
+                    <p className="text-sm text-muted-foreground">Total Tokens Claimed (Global)</p>
+                    <p className="text-xl font-bold">{formatTokens(totalClaimedGlobal)} PM</p>
+                  </div>
+                </div>
+                <Link to="/dashboard/buy-token" className="text-primary hover:underline text-sm">
+                  Buy More Tokens →
+                </Link>
+              </div>
+            </Card>
+          )}
         </div>
       </main>
 
