@@ -35,6 +35,7 @@ import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { ReferralBonus } from "@/components/vault/ReferralBonus";
 import { EarlyWithdrawalModal } from "@/components/vault/EarlyWithdrawal";
 import { StakingLeaderboard } from "@/components/vault/StakingLeaderboard";
+import { CompoundHistoryLog } from "@/components/vault/CompoundHistoryLog";
 import usdtLogo from "@/assets/usdt-logo.png";
 import usdcLogo from "@/assets/usdc-logo.png";
 
@@ -269,6 +270,15 @@ const Vault = () => {
     chainId: 56,
   });
 
+  // Read compound history
+  const { data: compoundHistoryData, refetch: refetchCompoundHistory } = useReadContract({
+    address: VAULT_ADDRESS,
+    abi: vaultABI,
+    functionName: "getCompoundHistory",
+    args: address ? [address] : undefined,
+    chainId: 56,
+  });
+
   // Read USDT allowance
   const { data: usdtAllowance, refetch: refetchUsdtAllowance } = useReadContract({
     address: USDT_ADDRESS,
@@ -348,6 +358,17 @@ const Vault = () => {
     };
   }, [userStatsData]);
 
+  // Parse compound history from contract
+  const compoundHistory = useMemo(() => {
+    if (!compoundHistoryData) return [];
+    return (compoundHistoryData as any[]).map((entry) => ({
+      stakeIndex: Number(entry.stakeIndex),
+      amount: Number(formatUnits(entry.amount || BigInt(0), 18)),
+      timestamp: Number(entry.timestamp),
+      isAutoCompound: entry.isAutoCompound,
+    }));
+  }, [compoundHistoryData]);
+
   // Set default selected plan
   useEffect(() => {
     if (stakingPlans.length > 0 && !selectedPlan) {
@@ -368,11 +389,12 @@ const Vault = () => {
     if (isWriteSuccess) {
       refetchUserStakes();
       refetchUserStats();
+      refetchCompoundHistory();
       refetchGlobalStats();
       refetchUsdtAllowance();
       refetchUsdcAllowance();
     }
-  }, [isWriteSuccess, refetchUserStakes, refetchUserStats, refetchGlobalStats, refetchUsdtAllowance, refetchUsdcAllowance]);
+  }, [isWriteSuccess, refetchUserStakes, refetchUserStats, refetchCompoundHistory, refetchGlobalStats, refetchUsdtAllowance, refetchUsdcAllowance]);
 
   // Calculate pending profit in real-time
   const calculatePendingProfit = useCallback((stake: UserStake) => {
@@ -1368,7 +1390,15 @@ const Vault = () => {
             </TabsContent>
 
             {/* History Tab */}
-            <TabsContent value="history" className="mt-6">
+            <TabsContent value="history" className="mt-6 space-y-6">
+              {/* Compound History Log */}
+              <CompoundHistoryLog 
+                compoundHistory={compoundHistory}
+                stakingPlans={stakingPlans}
+                userStakes={userStakes}
+              />
+
+              {/* Transaction History */}
               <Card className="p-6">
                 <h3 className="font-semibold mb-4 flex items-center gap-2">
                   <History className="h-5 w-5 text-primary" />
