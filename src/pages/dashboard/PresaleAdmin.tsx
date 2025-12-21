@@ -64,11 +64,11 @@ const PresaleAdminPage = () => {
     chainId: 56,
   });
 
-  // Read round info for each round
+  // Read round info for each round using 'rounds' getter
   const { data: seedRoundInfo } = useReadContract({
     address: PRESALE_ADDRESS,
     abi: PMPresaleABI,
-    functionName: 'getRoundInfo',
+    functionName: 'rounds',
     args: [0],
     chainId: 56,
   });
@@ -76,7 +76,7 @@ const PresaleAdminPage = () => {
   const { data: privateRoundInfo } = useReadContract({
     address: PRESALE_ADDRESS,
     abi: PMPresaleABI,
-    functionName: 'getRoundInfo',
+    functionName: 'rounds',
     args: [1],
     chainId: 56,
   });
@@ -84,7 +84,7 @@ const PresaleAdminPage = () => {
   const { data: publicRoundInfo } = useReadContract({
     address: PRESALE_ADDRESS,
     abi: PMPresaleABI,
-    functionName: 'getRoundInfo',
+    functionName: 'rounds',
     args: [2],
     chainId: 56,
   });

@@ -22,7 +22,7 @@ export const PMTokenABI = [
   { anonymous: false, inputs: [{ indexed: true, name: "previousOwner", type: "address" }, { indexed: true, name: "newOwner", type: "address" }], name: "OwnershipTransferred", type: "event" },
 ] as const;
 
-// PM Multi-Round Presale ABI
+// PM Multi-Round Presale ABI - Matches PMPresale.sol contract
 export const PMPresaleABI = [
   // Read functions
   { inputs: [], name: "token", outputs: [{ type: "address" }], stateMutability: "view", type: "function" },
@@ -31,12 +31,7 @@ export const PMPresaleABI = [
   { inputs: [], name: "claimContract", outputs: [{ type: "address" }], stateMutability: "view", type: "function" },
   { inputs: [], name: "owner", outputs: [{ type: "address" }], stateMutability: "view", type: "function" },
   { inputs: [{ name: "r", type: "uint8" }], name: "rounds", outputs: [{ name: "price", type: "uint256" }, { name: "supply", type: "uint256" }, { name: "sold", type: "uint256" }, { name: "start", type: "uint256" }, { name: "end", type: "uint256" }, { name: "minBuy", type: "uint256" }, { name: "maxBuyTokens", type: "uint256" }, { name: "whitelistEnabled", type: "bool" }], stateMutability: "view", type: "function" },
-  { inputs: [{ name: "r", type: "uint8" }], name: "getRoundInfo", outputs: [{ name: "price", type: "uint256" }, { name: "supply", type: "uint256" }, { name: "sold", type: "uint256" }, { name: "start", type: "uint256" }, { name: "end", type: "uint256" }, { name: "minBuy", type: "uint256" }, { name: "maxBuyTokens", type: "uint256" }, { name: "whitelistEnabled", type: "bool" }], stateMutability: "view", type: "function" },
   { inputs: [{ name: "r", type: "uint8" }, { name: "user", type: "address" }], name: "purchasedAmount", outputs: [{ type: "uint256" }], stateMutability: "view", type: "function" },
-  { inputs: [{ name: "r", type: "uint8" }, { name: "user", type: "address" }], name: "isWhitelisted", outputs: [{ type: "bool" }], stateMutability: "view", type: "function" },
-  { inputs: [], name: "getTotalSold", outputs: [{ type: "uint256" }], stateMutability: "view", type: "function" },
-  { inputs: [], name: "getTotalSupply", outputs: [{ type: "uint256" }], stateMutability: "view", type: "function" },
-  { inputs: [], name: "getActiveRound", outputs: [{ type: "int8" }], stateMutability: "view", type: "function" },
   // Write functions
   { inputs: [{ name: "r", type: "uint8" }], name: "buyTokens", outputs: [], stateMutability: "payable", type: "function" },
   { inputs: [], name: "endPresale", outputs: [], stateMutability: "nonpayable", type: "function" },
