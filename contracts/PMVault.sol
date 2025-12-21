@@ -81,10 +81,18 @@ contract PMVault is Ownable, ReentrancyGuard, Pausable {
         uint256 compoundCount;
     }
     
+    struct CompoundEntry {
+        uint256 stakeIndex;
+        uint256 amount;
+        uint256 timestamp;
+        bool isAutoCompound;
+    }
+    
     mapping(uint256 => Plan) public plans;
     mapping(address => Stake[]) public userStakes;
     mapping(address => uint256) public totalStaked;
     mapping(address => UserStats) public userStats;
+    mapping(address => CompoundEntry[]) public compoundHistory;
     
     uint256 public planCount;
     uint256 public totalStakedGlobal;
@@ -232,6 +240,14 @@ contract PMVault is Ownable, ReentrancyGuard, Pausable {
         userStats[msg.sender].totalCompounded += pending;
         userStats[msg.sender].compoundCount += 1;
         
+        // Add to compound history
+        compoundHistory[msg.sender].push(CompoundEntry({
+            stakeIndex: stakeIndex,
+            amount: pending,
+            timestamp: block.timestamp,
+            isAutoCompound: false
+        }));
+        
         // Update pool stats
         plan.currentPoolSize += pending;
         totalStaked[msg.sender] += pending;
@@ -275,6 +291,14 @@ contract PMVault is Ownable, ReentrancyGuard, Pausable {
         userStats[user].totalCompounded += pending;
         userStats[user].compoundCount += 1;
         
+        // Add to compound history
+        compoundHistory[user].push(CompoundEntry({
+            stakeIndex: stakeIndex,
+            amount: pending,
+            timestamp: block.timestamp,
+            isAutoCompound: true
+        }));
+        
         // Update pool stats
         plan.currentPoolSize += pending;
         totalStaked[user] += pending;
@@ -313,6 +337,14 @@ contract PMVault is Ownable, ReentrancyGuard, Pausable {
     function getUserStats(address user) external view returns (uint256 _totalCompounded, uint256 _compoundCount) {
         UserStats storage stats = userStats[user];
         return (stats.totalCompounded, stats.compoundCount);
+    }
+    
+    function getCompoundHistory(address user) external view returns (CompoundEntry[] memory) {
+        return compoundHistory[user];
+    }
+    
+    function getCompoundHistoryCount(address user) external view returns (uint256) {
+        return compoundHistory[user].length;
     }
     
     function getPlanInfo(uint256 planId) external view returns (Plan memory) {
