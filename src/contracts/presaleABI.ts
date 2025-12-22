@@ -6,6 +6,7 @@ export const PresaleABI = [
   { inputs: [], name: "presaleEnded", outputs: [{ type: "bool" }], stateMutability: "view", type: "function" },
   { inputs: [], name: "claimContract", outputs: [{ type: "address" }], stateMutability: "view", type: "function" },
   { inputs: [], name: "owner", outputs: [{ type: "address" }], stateMutability: "view", type: "function" },
+  // rounds getter
   {
     inputs: [{ name: "r", type: "uint8" }],
     name: "rounds",
@@ -22,6 +23,7 @@ export const PresaleABI = [
     stateMutability: "view",
     type: "function",
   },
+  // View functions
   {
     inputs: [{ name: "r", type: "uint8" }],
     name: "getRoundInfo",

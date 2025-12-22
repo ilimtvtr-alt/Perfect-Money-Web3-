@@ -76,11 +76,11 @@ const BuyTokenPage = () => {
     chainId: 56,
   });
 
-  // Read round info for each round using rounds getter
+  // Read round info using getRoundInfo helper function
   const { data: seedRoundData, refetch: refetchSeed } = useReadContract({
     address: PRESALE_ADDRESS,
     abi: PMPresaleABI,
-    functionName: 'rounds',
+    functionName: 'getRoundInfo',
     args: [0],
     chainId: 56,
   });
@@ -88,7 +88,7 @@ const BuyTokenPage = () => {
   const { data: privateRoundData, refetch: refetchPrivate } = useReadContract({
     address: PRESALE_ADDRESS,
     abi: PMPresaleABI,
-    functionName: 'rounds',
+    functionName: 'getRoundInfo',
     args: [1],
     chainId: 56,
   });
@@ -96,8 +96,40 @@ const BuyTokenPage = () => {
   const { data: publicRoundData, refetch: refetchPublic } = useReadContract({
     address: PRESALE_ADDRESS,
     abi: PMPresaleABI,
-    functionName: 'rounds',
+    functionName: 'getRoundInfo',
     args: [2],
+    chainId: 56,
+  });
+
+  // Read total sold and supply directly from contract
+  const { data: totalSoldData, refetch: refetchTotalSold } = useReadContract({
+    address: PRESALE_ADDRESS,
+    abi: PMPresaleABI,
+    functionName: 'getTotalSold',
+    chainId: 56,
+  });
+
+  const { data: totalSupplyData, refetch: refetchTotalSupply } = useReadContract({
+    address: PRESALE_ADDRESS,
+    abi: PMPresaleABI,
+    functionName: 'getTotalSupply',
+    chainId: 56,
+  });
+
+  // Read active round from contract
+  const { data: activeRoundData, refetch: refetchActiveRound } = useReadContract({
+    address: PRESALE_ADDRESS,
+    abi: PMPresaleABI,
+    functionName: 'getActiveRound',
+    chainId: 56,
+  });
+
+  // Check if user is whitelisted for selected round
+  const { data: isUserWhitelisted, refetch: refetchWhitelist } = useReadContract({
+    address: PRESALE_ADDRESS,
+    abi: PMPresaleABI,
+    functionName: 'isWhitelisted',
+    args: [selectedRound, address || '0x0000000000000000000000000000000000000000'],
     chainId: 56,
   });
 
@@ -171,19 +203,15 @@ const BuyTokenPage = () => {
 
   const exchangeRate = getExchangeRate(currentRoundInfo);
 
-  // Calculate totals from all rounds
-  const totalSoldAmount = roundInfos.reduce((acc, info) => {
-    if (!info) return acc;
-    return acc + Number(formatUnits(info.sold, Number(decimals)));
-  }, 0);
-
-  const totalSupplyAmount = roundInfos.reduce((acc, info) => {
-    if (!info) return acc;
-    return acc + Number(formatUnits(info.supply, Number(decimals)));
-  }, 0);
+  // Use totals directly from contract
+  const totalSoldAmount = totalSoldData ? Number(formatUnits(totalSoldData as bigint, Number(decimals))) : 0;
+  const totalSupplyAmount = totalSupplyData ? Number(formatUnits(totalSupplyData as bigint, Number(decimals))) : 0;
 
   const soldPercentage = totalSupplyAmount > 0 ? (totalSoldAmount / totalSupplyAmount) * 100 : 0;
   const remaining = totalSupplyAmount - totalSoldAmount;
+
+  // Get active round from contract
+  const contractActiveRound = activeRoundData !== undefined ? Number(activeRoundData) : -1;
 
   // Countdown Timer for selected round
   useEffect(() => {
@@ -243,13 +271,17 @@ const BuyTokenPage = () => {
       window.dispatchEvent(new Event('transactionUpdate'));
       setBnbAmount("");
       setPmAmount("");
-      // Refetch data
+      // Refetch all data
       refetchSeed();
       refetchPrivate();
       refetchPublic();
       refetchUserSeed();
       refetchUserPrivate();
       refetchUserPublic();
+      refetchTotalSold();
+      refetchTotalSupply();
+      refetchActiveRound();
+      refetchWhitelist();
     }
   }, [isConfirmed, txHash, pmAmount]);
 
@@ -286,9 +318,10 @@ const BuyTokenPage = () => {
       return;
     }
 
-    // Whitelist check is done on-chain, so we just warn the user
-    if (currentRoundInfo?.whitelistEnabled) {
-      toast.info("This round requires whitelist. Transaction will fail if you're not whitelisted.");
+    // Check whitelist status
+    if (currentRoundInfo?.whitelistEnabled && !isUserWhitelisted) {
+      toast.error("You are not whitelisted for this round");
+      return;
     }
 
     const bnbRequired = parseFloat(bnbAmount);
@@ -340,10 +373,12 @@ const BuyTokenPage = () => {
   const getRoundStatus = (roundInfo: RoundInfo | null, index: number) => {
     if (!roundInfo) return "Not Configured";
     if (roundInfo.price === 0n) return "Not Configured";
+    // Use contract's active round for accurate status
+    if (contractActiveRound === index) return "Active";
     const now = Math.floor(Date.now() / 1000);
     if (now < Number(roundInfo.start)) return "Upcoming";
     if (now > Number(roundInfo.end)) return "Ended";
-    return "Active";
+    return "Inactive";
   };
 
   const formatDate = (timestamp: bigint) => {
