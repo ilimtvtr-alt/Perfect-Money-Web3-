@@ -4,14 +4,15 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { History, ArrowUpRight, ExternalLink, Clock, Coins } from "lucide-react";
-import { useAccount, usePublicClient } from 'wagmi';
-import { formatUnits, formatEther, parseAbiItem } from 'viem';
-import { PMPresaleABI } from "@/contracts/abis";
+import { useAccount } from 'wagmi';
+import { formatUnits, formatEther } from 'viem';
 import { CONTRACT_ADDRESSES } from "@/contracts/addresses";
 
 const PRESALE_ADDRESS = CONTRACT_ADDRESSES[56].PMPresale as `0x${string}`;
 const ROUND_NAMES = ["Seed", "Private", "Public"] as const;
 const ROUND_COLORS = ["bg-yellow-500/20 text-yellow-400", "bg-blue-500/20 text-blue-400", "bg-green-500/20 text-green-400"];
+const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || "https://xldptgnlmwpfcvnpvkbx.supabase.co";
+const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhsZHB0Z25sbXdwZmN2bnB2a2J4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDUyNDI4NjMsImV4cCI6MjA2MDgxODg2M30.cUNkPBxNBV1LjNHdaASPjYzGyjjLmvUe3CcDj9RjWbg";
 
 interface PurchaseEvent {
   buyer: string;
@@ -19,8 +20,8 @@ interface PurchaseEvent {
   bnbAmount: bigint;
   tokenAmount: bigint;
   transactionHash: string;
-  blockNumber: bigint;
-  timestamp?: number;
+  blockNumber: string;
+  timestamp: number;
 }
 
 interface PresalePurchaseHistoryProps {
@@ -29,14 +30,13 @@ interface PresalePurchaseHistoryProps {
 
 export const PresalePurchaseHistory = ({ tokenDecimals = 18 }: PresalePurchaseHistoryProps) => {
   const { address, isConnected } = useAccount();
-  const publicClient = usePublicClient({ chainId: 56 });
   const [purchases, setPurchases] = useState<PurchaseEvent[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchPurchaseHistory = async () => {
-      if (!isConnected || !address || !publicClient) {
+      if (!isConnected || !address) {
         setIsLoading(false);
         return;
       }
@@ -45,37 +45,36 @@ export const PresalePurchaseHistory = ({ tokenDecimals = 18 }: PresalePurchaseHi
         setIsLoading(true);
         setError(null);
 
-        // Get TokensPurchased events for the connected user
-        const logs = await publicClient.getLogs({
-          address: PRESALE_ADDRESS,
-          event: parseAbiItem('event TokensPurchased(address indexed buyer, uint8 round, uint256 bnbAmount, uint256 tokenAmount)'),
-          args: {
-            buyer: address,
+        // Call edge function to fetch presale events using Alchemy API
+        const response = await fetch(`${SUPABASE_URL}/functions/v1/fetch-presale-events`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
           },
-          fromBlock: 'earliest',
-          toBlock: 'latest',
+          body: JSON.stringify({
+            address: address,
+            contractAddress: PRESALE_ADDRESS
+          })
         });
 
-        // Process logs and get timestamps
-        const purchasePromises = logs.map(async (log) => {
-          const block = await publicClient.getBlock({ blockNumber: log.blockNumber });
-          return {
-            buyer: log.args.buyer as string,
-            round: Number(log.args.round),
-            bnbAmount: log.args.bnbAmount as bigint,
-            tokenAmount: log.args.tokenAmount as bigint,
-            transactionHash: log.transactionHash,
-            blockNumber: log.blockNumber,
-            timestamp: Number(block.timestamp),
-          };
-        });
+        const data = await response.json();
 
-        const purchaseEvents = await Promise.all(purchasePromises);
-        
-        // Sort by timestamp descending (newest first)
-        purchaseEvents.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
-        
-        setPurchases(purchaseEvents);
+        if (data?.error) {
+          throw new Error(data.error);
+        }
+
+        const events = (data?.events || []).map((event: any) => ({
+          buyer: event.buyer,
+          round: event.round,
+          bnbAmount: BigInt(event.bnbAmount),
+          tokenAmount: BigInt(event.tokenAmount),
+          transactionHash: event.transactionHash,
+          blockNumber: event.blockNumber,
+          timestamp: event.timestamp
+        }));
+
+        setPurchases(events);
       } catch (err: any) {
         console.error("Failed to fetch purchase history:", err);
         setError("Failed to load purchase history");
@@ -86,14 +85,13 @@ export const PresalePurchaseHistory = ({ tokenDecimals = 18 }: PresalePurchaseHi
 
     fetchPurchaseHistory();
 
-    // Listen for new purchases
     const handleTransactionUpdate = () => {
       fetchPurchaseHistory();
     };
 
     window.addEventListener('transactionUpdate', handleTransactionUpdate);
     return () => window.removeEventListener('transactionUpdate', handleTransactionUpdate);
-  }, [address, isConnected, publicClient]);
+  }, [address, isConnected]);
 
   const formatDate = (timestamp: number) => {
     return new Date(timestamp * 1000).toLocaleDateString('en-US', {
