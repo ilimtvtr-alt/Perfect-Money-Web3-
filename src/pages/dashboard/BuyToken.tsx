@@ -13,22 +13,41 @@ import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { Footer } from "@/components/Footer";
 import { WalletCard } from "@/components/WalletCard";
 import { PresalePurchaseHistory } from "@/components/PresalePurchaseHistory";
-import { ArrowLeft, Wallet, ArrowRightLeft, Clock, TrendingUp, Loader2, Lock, Unlock, CheckCircle, AlertTriangle } from "lucide-react";
+import {
+  ArrowLeft,
+  Wallet,
+  ArrowRightLeft,
+  Clock,
+  TrendingUp,
+  Loader2,
+  Lock,
+  Unlock,
+  CheckCircle,
+  AlertTriangle,
+} from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { useAccount, useBalance, useWriteContract, useWaitForTransactionReceipt, useReadContract } from 'wagmi';
-import { parseEther, formatEther, formatUnits } from 'viem';
+import { useAccount, useBalance, useWriteContract, useWaitForTransactionReceipt, useReadContract } from "wagmi";
+import { parseEther, formatEther, formatUnits } from "viem";
 import { PMPresaleABI } from "@/contracts/abis";
 import { CONTRACT_ADDRESSES } from "@/contracts/addresses";
 
 const PRESALE_ADDRESS = CONTRACT_ADDRESSES[56].PMPresale as `0x${string}`;
 
 const ROUND_NAMES = ["Seed", "Private", "Public"] as const;
-const ROUND_COLORS = ["from-yellow-500/20 to-orange-500/20", "from-blue-500/20 to-purple-500/20", "from-green-500/20 to-emerald-500/20"];
-const ROUND_BADGES = ["bg-yellow-500/20 text-yellow-400", "bg-blue-500/20 text-blue-400", "bg-green-500/20 text-green-400"];
+const ROUND_COLORS = [
+  "from-yellow-500/20 to-orange-500/20",
+  "from-blue-500/20 to-purple-500/20",
+  "from-green-500/20 to-emerald-500/20",
+];
+const ROUND_BADGES = [
+  "bg-yellow-500/20 text-yellow-400",
+  "bg-blue-500/20 text-blue-400",
+  "bg-green-500/20 text-green-400",
+];
 
 interface RoundInfo {
   price: bigint;
@@ -52,7 +71,7 @@ const BuyTokenPage = () => {
     days: 0,
     hours: 0,
     minutes: 0,
-    seconds: 0
+    seconds: 0,
   });
 
   // Fetch BNB balance from blockchain
@@ -65,7 +84,7 @@ const BuyTokenPage = () => {
   const { data: presaleEnded } = useReadContract({
     address: PRESALE_ADDRESS,
     abi: PMPresaleABI,
-    functionName: 'presaleEnded',
+    functionName: "presaleEnded",
     chainId: 56,
   });
 
@@ -73,7 +92,7 @@ const BuyTokenPage = () => {
   const { data: tokenDecimals } = useReadContract({
     address: PRESALE_ADDRESS,
     abi: PMPresaleABI,
-    functionName: 'tokenDecimals',
+    functionName: "tokenDecimals",
     chainId: 56,
   });
 
@@ -81,7 +100,7 @@ const BuyTokenPage = () => {
   const { data: seedRoundData, refetch: refetchSeed } = useReadContract({
     address: PRESALE_ADDRESS,
     abi: PMPresaleABI,
-    functionName: 'getRoundInfo',
+    functionName: "getRoundInfo",
     args: [0],
     chainId: 56,
   });
@@ -89,7 +108,7 @@ const BuyTokenPage = () => {
   const { data: privateRoundData, refetch: refetchPrivate } = useReadContract({
     address: PRESALE_ADDRESS,
     abi: PMPresaleABI,
-    functionName: 'getRoundInfo',
+    functionName: "getRoundInfo",
     args: [1],
     chainId: 56,
   });
@@ -97,7 +116,7 @@ const BuyTokenPage = () => {
   const { data: publicRoundData, refetch: refetchPublic } = useReadContract({
     address: PRESALE_ADDRESS,
     abi: PMPresaleABI,
-    functionName: 'getRoundInfo',
+    functionName: "getRoundInfo",
     args: [2],
     chainId: 56,
   });
@@ -106,14 +125,14 @@ const BuyTokenPage = () => {
   const { data: totalSoldData, refetch: refetchTotalSold } = useReadContract({
     address: PRESALE_ADDRESS,
     abi: PMPresaleABI,
-    functionName: 'getTotalSold',
+    functionName: "getTotalSold",
     chainId: 56,
   });
 
   const { data: totalSupplyData, refetch: refetchTotalSupply } = useReadContract({
     address: PRESALE_ADDRESS,
     abi: PMPresaleABI,
-    functionName: 'getTotalSupply',
+    functionName: "getTotalSupply",
     chainId: 56,
   });
 
@@ -121,7 +140,7 @@ const BuyTokenPage = () => {
   const { data: activeRoundData, refetch: refetchActiveRound } = useReadContract({
     address: PRESALE_ADDRESS,
     abi: PMPresaleABI,
-    functionName: 'getActiveRound',
+    functionName: "getActiveRound",
     chainId: 56,
   });
 
@@ -129,8 +148,8 @@ const BuyTokenPage = () => {
   const { data: isUserWhitelisted, refetch: refetchWhitelist } = useReadContract({
     address: PRESALE_ADDRESS,
     abi: PMPresaleABI,
-    functionName: 'isWhitelisted',
-    args: [selectedRound, address || '0x0000000000000000000000000000000000000000'],
+    functionName: "isWhitelisted",
+    args: [selectedRound, address || "0x0000000000000000000000000000000000000000"],
     chainId: 56,
   });
 
@@ -138,30 +157,30 @@ const BuyTokenPage = () => {
   const { data: userPurchasedSeed, refetch: refetchUserSeed } = useReadContract({
     address: PRESALE_ADDRESS,
     abi: PMPresaleABI,
-    functionName: 'purchasedAmount',
-    args: [0, address || '0x0000000000000000000000000000000000000000'],
+    functionName: "purchasedAmount",
+    args: [0, address || "0x0000000000000000000000000000000000000000"],
     chainId: 56,
   });
 
   const { data: userPurchasedPrivate, refetch: refetchUserPrivate } = useReadContract({
     address: PRESALE_ADDRESS,
     abi: PMPresaleABI,
-    functionName: 'purchasedAmount',
-    args: [1, address || '0x0000000000000000000000000000000000000000'],
+    functionName: "purchasedAmount",
+    args: [1, address || "0x0000000000000000000000000000000000000000"],
     chainId: 56,
   });
 
   const { data: userPurchasedPublic, refetch: refetchUserPublic } = useReadContract({
     address: PRESALE_ADDRESS,
     abi: PMPresaleABI,
-    functionName: 'purchasedAmount',
-    args: [2, address || '0x0000000000000000000000000000000000000000'],
+    functionName: "purchasedAmount",
+    args: [2, address || "0x0000000000000000000000000000000000000000"],
     chainId: 56,
   });
 
   // Write contract for buying tokens
   const { writeContract, data: txHash, isPending } = useWriteContract();
-  
+
   // Wait for transaction
   const { isLoading: isConfirming, isSuccess: isConfirmed } = useWaitForTransactionReceipt({
     hash: txHash,
@@ -222,7 +241,7 @@ const BuyTokenPage = () => {
       const now = Math.floor(Date.now() / 1000);
       const endTime = Number(currentRoundInfo.end);
       const startTime = Number(currentRoundInfo.start);
-      
+
       let targetTime: number;
       if (now < startTime) {
         targetTime = startTime; // Count to start
@@ -231,13 +250,13 @@ const BuyTokenPage = () => {
       }
 
       const distance = (targetTime - now) * 1000;
-      
+
       if (distance > 0) {
         setTimeLeft({
           days: Math.floor(distance / (1000 * 60 * 60 * 24)),
           hours: Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60)),
           minutes: Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60)),
-          seconds: Math.floor((distance % (1000 * 60)) / 1000)
+          seconds: Math.floor((distance % (1000 * 60)) / 1000),
         });
       } else {
         setTimeLeft({ days: 0, hours: 0, minutes: 0, seconds: 0 });
@@ -268,8 +287,8 @@ const BuyTokenPage = () => {
       setShowSuccessModal(true);
       toast.dismiss("confirm-tx");
       toast.success(`Purchase successful! ${parseFloat(pmAmount).toLocaleString()} PM added to your balance.`);
-      window.dispatchEvent(new Event('balanceUpdate'));
-      window.dispatchEvent(new Event('transactionUpdate'));
+      window.dispatchEvent(new Event("balanceUpdate"));
+      window.dispatchEvent(new Event("transactionUpdate"));
       setBnbAmount("");
       setPmAmount("");
       // Refetch all data
@@ -327,7 +346,7 @@ const BuyTokenPage = () => {
 
     const bnbRequired = parseFloat(bnbAmount);
     const currentBnbBalance = bnbBalance ? parseFloat(bnbBalance.formatted) : 0;
-    
+
     if (bnbRequired > currentBnbBalance) {
       toast.error("Insufficient BNB balance");
       return;
@@ -341,11 +360,15 @@ const BuyTokenPage = () => {
 
     // Check max buy tokens
     const pmToBuy = parseFloat(pmAmount);
-    const alreadyPurchased = currentUserPurchased ? Number(formatUnits(currentUserPurchased as bigint, Number(decimals))) : 0;
+    const alreadyPurchased = currentUserPurchased
+      ? Number(formatUnits(currentUserPurchased as bigint, Number(decimals)))
+      : 0;
     const maxTokens = currentRoundInfo ? Number(formatUnits(currentRoundInfo.maxBuyTokens, Number(decimals))) : 0;
-    
-    if (maxTokens > 0 && (alreadyPurchased + pmToBuy) > maxTokens) {
-      toast.error(`Exceeds max per wallet. You can buy up to ${(maxTokens - alreadyPurchased).toLocaleString()} more PM`);
+
+    if (maxTokens > 0 && alreadyPurchased + pmToBuy > maxTokens) {
+      toast.error(
+        `Exceeds max per wallet. You can buy up to ${(maxTokens - alreadyPurchased).toLocaleString()} more PM`,
+      );
       return;
     }
 
@@ -356,11 +379,11 @@ const BuyTokenPage = () => {
       writeContract({
         address: PRESALE_ADDRESS,
         abi: PMPresaleABI,
-        functionName: 'buyTokens',
+        functionName: "buyTokens",
         args: [selectedRound],
         value: parseEther(bnbAmount),
       } as any);
-      
+
       toast.dismiss("buy-tx");
       toast.loading("Please confirm in your wallet...", { id: "confirm-tx" });
     } catch (error: any) {
@@ -384,12 +407,12 @@ const BuyTokenPage = () => {
 
   const formatDate = (timestamp: bigint) => {
     if (!timestamp || timestamp === 0n) return "Not Set";
-    return new Date(Number(timestamp) * 1000).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
+    return new Date(Number(timestamp) * 1000).toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
     });
   };
 
@@ -398,14 +421,17 @@ const BuyTokenPage = () => {
       <Header />
       <TradingViewTicker />
       <HeroBanner title="Buy PM Tokens" subtitle="Multi-round presale: Seed → Private → Public" />
-      
+
       <main className="container mx-auto px-4 pt-12 pb-12 flex-1">
         {/* Mobile Wallet Card */}
         <div className="md:hidden mb-6">
           <WalletCard showQuickFunctionsToggle={false} compact={true} />
         </div>
-        
-        <Link to="/dashboard" className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors mb-6 text-sm">
+
+        <Link
+          to="/dashboard"
+          className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors mb-6 text-sm"
+        >
           <ArrowLeft className="h-4 w-4" />
           Back to Dashboard
         </Link>
@@ -419,7 +445,9 @@ const BuyTokenPage = () => {
                 <p className="text-muted-foreground text-xs">Three rounds with progressive pricing</p>
               </div>
               {presaleEnded && (
-                <Badge variant="destructive" className="text-sm">Presale Ended</Badge>
+                <Badge variant="destructive" className="text-sm">
+                  Presale Ended
+                </Badge>
               )}
             </div>
 
@@ -431,8 +459,8 @@ const BuyTokenPage = () => {
                 </div>
                 <Progress value={soldPercentage} className="h-3" />
                 <div className="flex justify-between mt-2 text-xs text-muted-foreground">
-                  <span>Sold: {totalSoldAmount.toLocaleString('en-US', { maximumFractionDigits: 0 })} PM</span>
-                  <span>Remaining: {remaining.toLocaleString('en-US', { maximumFractionDigits: 0 })} PM</span>
+                  <span>Sold: {totalSoldAmount.toLocaleString("en-US", { maximumFractionDigits: 0 })} PM</span>
+                  <span>Remaining: {remaining.toLocaleString("en-US", { maximumFractionDigits: 0 })} PM</span>
                 </div>
               </div>
             </div>
@@ -464,12 +492,16 @@ const BuyTokenPage = () => {
               const roundSold = info ? Number(formatUnits(info.sold, Number(decimals))) : 0;
               const roundSupply = info ? Number(formatUnits(info.supply, Number(decimals))) : 0;
               const roundProgress = roundSupply > 0 ? (roundSold / roundSupply) * 100 : 0;
-              const userBought = userPurchased[roundIndex] ? Number(formatUnits(userPurchased[roundIndex] as bigint, Number(decimals))) : 0;
+              const userBought = userPurchased[roundIndex]
+                ? Number(formatUnits(userPurchased[roundIndex] as bigint, Number(decimals)))
+                : 0;
 
               return (
                 <TabsContent key={roundIndex} value={roundIndex.toString()} className="space-y-6">
                   {/* Round Info Card */}
-                  <Card className={`p-6 bg-gradient-to-br ${ROUND_COLORS[roundIndex]} backdrop-blur-sm border-primary/30`}>
+                  <Card
+                    className={`p-6 bg-gradient-to-br ${ROUND_COLORS[roundIndex]} backdrop-blur-sm border-primary/30`}
+                  >
                     <div className="flex items-center justify-between mb-4">
                       <div className="flex items-center gap-3">
                         <Badge className={ROUND_BADGES[roundIndex]}>{ROUND_NAMES[roundIndex]} Round</Badge>
@@ -488,19 +520,30 @@ const BuyTokenPage = () => {
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
                       <div className="p-3 bg-background/50 rounded-lg">
                         <p className="text-xs text-muted-foreground mb-1">Price</p>
-                        <p className="text-sm md:text-base font-bold">1 BNB = {getExchangeRate(info).toLocaleString()} PM</p>
+                        <p className="text-sm md:text-base font-bold">
+                          1 BNB = {getExchangeRate(info).toLocaleString()} PM
+                        </p>
                       </div>
                       <div className="p-3 bg-background/50 rounded-lg">
                         <p className="text-xs text-muted-foreground mb-1">Allocation</p>
-                        <p className="text-sm md:text-base font-bold">{roundSupply.toLocaleString('en-US', { maximumFractionDigits: 0 })} PM</p>
+                        <p className="text-sm md:text-base font-bold">
+                          {roundSupply.toLocaleString("en-US", { maximumFractionDigits: 0 })} PM
+                        </p>
                       </div>
                       <div className="p-3 bg-background/50 rounded-lg">
                         <p className="text-xs text-muted-foreground mb-1">Min Buy</p>
-                        <p className="text-sm md:text-base font-bold">{info ? formatEther(info.minBuy) : '0'} BNB</p>
+                        <p className="text-sm md:text-base font-bold">{info ? formatEther(info.minBuy) : "0"} BNB</p>
                       </div>
                       <div className="p-3 bg-background/50 rounded-lg">
                         <p className="text-xs text-muted-foreground mb-1">Max Per Wallet</p>
-                        <p className="text-sm md:text-base font-bold">{info ? Number(formatUnits(info.maxBuyTokens, Number(decimals))).toLocaleString('en-US', { maximumFractionDigits: 0 }) : '0'} PM</p>
+                        <p className="text-sm md:text-base font-bold">
+                          {info
+                            ? Number(formatUnits(info.maxBuyTokens, Number(decimals))).toLocaleString("en-US", {
+                                maximumFractionDigits: 0,
+                              })
+                            : "0"}{" "}
+                          PM
+                        </p>
                       </div>
                     </div>
 
@@ -512,8 +555,11 @@ const BuyTokenPage = () => {
                       </div>
                       <Progress value={roundProgress} className="h-3" />
                       <div className="flex justify-between mt-2 text-xs text-muted-foreground">
-                        <span>Sold: {roundSold.toLocaleString('en-US', { maximumFractionDigits: 0 })} PM</span>
-                        <span>Remaining: {(roundSupply - roundSold).toLocaleString('en-US', { maximumFractionDigits: 0 })} PM</span>
+                        <span>Sold: {roundSold.toLocaleString("en-US", { maximumFractionDigits: 0 })} PM</span>
+                        <span>
+                          Remaining: {(roundSupply - roundSold).toLocaleString("en-US", { maximumFractionDigits: 0 })}{" "}
+                          PM
+                        </span>
                       </div>
                     </div>
 
@@ -521,7 +567,9 @@ const BuyTokenPage = () => {
                     {isConnected && userBought > 0 && (
                       <div className="p-3 bg-primary/10 rounded-lg border border-primary/20 mb-4">
                         <p className="text-sm text-muted-foreground">Your Purchase</p>
-                        <p className="text-lg font-bold text-primary">{userBought.toLocaleString('en-US', { maximumFractionDigits: 0 })} PM</p>
+                        <p className="text-lg font-bold text-primary">
+                          {userBought.toLocaleString("en-US", { maximumFractionDigits: 0 })} PM
+                        </p>
                       </div>
                     )}
 
@@ -531,14 +579,14 @@ const BuyTokenPage = () => {
                         <Clock className="w-4 h-4 text-muted-foreground" />
                         <div>
                           <p className="text-xs text-muted-foreground">Start</p>
-                          <p className="font-medium">{info ? formatDate(info.start) : 'Not Set'}</p>
+                          <p className="font-medium">{info ? formatDate(info.start) : "Not Set"}</p>
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
                         <Clock className="w-4 h-4 text-muted-foreground" />
                         <div>
                           <p className="text-xs text-muted-foreground">End</p>
-                          <p className="font-medium">{info ? formatDate(info.end) : 'Not Set'}</p>
+                          <p className="font-medium">{info ? formatDate(info.end) : "Not Set"}</p>
                         </div>
                       </div>
                     </div>
@@ -651,9 +699,7 @@ const BuyTokenPage = () => {
                       {!isActive && status !== "Not Configured" && (
                         <div className="p-3 bg-muted/50 rounded-lg text-center">
                           <p className="text-sm text-muted-foreground">
-                            {isRoundUpcoming(info) 
-                              ? "This round has not started yet" 
-                              : "This round has ended"}
+                            {isRoundUpcoming(info) ? "This round has not started yet" : "This round has ended"}
                           </p>
                         </div>
                       )}
@@ -664,7 +710,9 @@ const BuyTokenPage = () => {
                         size="lg"
                         className="w-full"
                         onClick={handleBuy}
-                        disabled={!isConnected || !isActive || isPending || isConfirming || isProcessing || presaleEnded}
+                        disabled={
+                          !isConnected || !isActive || isPending || isConfirming || isProcessing || presaleEnded
+                        }
                       >
                         {!isConnected ? (
                           "Connect Wallet"
@@ -708,8 +756,8 @@ const BuyTokenPage = () => {
           </Card>
 
           {/* Purchase History */}
-          {isConnected && (
-            <PresalePurchaseHistory tokenDecimals={Number(decimals)} />
+          {isConnected && tokenDecimals !== undefined && (
+            <PresalePurchaseHistory tokenDecimals={Number(tokenDecimals)} />
           )}
         </div>
       </main>
@@ -727,29 +775,17 @@ const BuyTokenPage = () => {
                 <p className="text-3xl font-bold text-green-500 mb-1">
                   {parseFloat(pmAmount || "0").toLocaleString()} PM
                 </p>
-                <p className="text-sm text-muted-foreground">
-                  Tokens purchased in {ROUND_NAMES[selectedRound]} Round
-                </p>
+                <p className="text-sm text-muted-foreground">Tokens purchased in {ROUND_NAMES[selectedRound]} Round</p>
               </div>
               <p className="text-sm text-center text-muted-foreground">
                 Your tokens will be available to claim after the presale ends.
               </p>
               <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  className="flex-1"
-                  onClick={() => setShowSuccessModal(false)}
-                >
+                <Button variant="outline" className="flex-1" onClick={() => setShowSuccessModal(false)}>
                   Close
                 </Button>
-                <Button
-                  variant="gradient"
-                  className="flex-1"
-                  asChild
-                >
-                  <Link to="/dashboard/token-claim">
-                    View Claims
-                  </Link>
+                <Button variant="gradient" className="flex-1" asChild>
+                  <Link to="/dashboard/token-claim">View Claims</Link>
                 </Button>
               </div>
             </DialogDescription>
