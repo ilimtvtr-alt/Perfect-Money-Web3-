@@ -12,6 +12,7 @@ import { HeroBanner } from "@/components/HeroBanner";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { Footer } from "@/components/Footer";
 import { WalletCard } from "@/components/WalletCard";
+import { PresalePurchaseHistory } from "@/components/PresalePurchaseHistory";
 import { ArrowLeft, Wallet, ArrowRightLeft, Clock, TrendingUp, Loader2, Lock, Unlock, CheckCircle, AlertTriangle } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -705,6 +706,11 @@ const BuyTokenPage = () => {
               </div>
             </div>
           </Card>
+
+          {/* Purchase History */}
+          {isConnected && (
+            <PresalePurchaseHistory tokenDecimals={Number(decimals)} />
+          )}
         </div>
       </main>
 
